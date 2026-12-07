@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: kontur_demo
+      POSTGRES_USER: kontur_demo
+      POSTGRES_PASSWORD: ${KONTUR_DEMO_PASSWORD:?Set KONTUR_DEMO_PASSWORD for local use}
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - kontur-demo:/var/lib/postgresql/data
+      - ./api/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+
+volumes:
+  kontur-demo:

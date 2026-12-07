@@ -88,10 +88,12 @@ function renderRules() {
     label.htmlFor = select.id;
     label.textContent = rule.label;
     const date = fragment.querySelector('.checked-at');
-    for (const [key, text] of Object.entries(labels)) select.add(new Option(text, key));
+    for (const [key, text] of Object.entries(labels)) {
+      if (key !== 'na' || rule.allow_na) select.add(new Option(text, key));
+    }
     const refresh = () => {
       const answer = state.answers[rule.id];
-      select.value = answer?.value ?? 'unknown';
+      select.value = answer?.value === 'na' && !rule.allow_na ? 'unknown' : answer?.value ?? 'unknown';
       select.dataset.value = select.value;
       date.textContent = answer ? 'Отметка от ' + format(answer.date) : '';
     };
@@ -187,7 +189,7 @@ $('#export').onclick = () => {
     'Решение специалиста: ' + (decision ? decisions[decision.value] + ' (' + format(decision.date) + ')' : 'не зафиксировано'),
     '', 'ПРОВЕРКИ', ...result.eligible.map(rule => {
       const answer = state.answers[rule.id];
-      return rule.label + ' — ' + labels[answer?.value ?? 'unknown'] +
+      return rule.label + ' — ' + labels[result.missing.includes(rule) ? 'unknown' : answer.value] +
         ' | Ожидаемый источник: ' + rule.source +
         (answer ? ' | Отметка от ' + format(answer.date) : '') +
         (answer?.value === 'risk' ? ' | Следующий шаг: ' + rule.action : '');
