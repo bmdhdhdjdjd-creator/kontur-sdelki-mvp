@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<title>Контур сделки — предварительная проверка</title>
+<link rel="stylesheet" href="./style.css">
+<script type="module" src="./app.js"></script>
+</head>
+<body>
+<header class="top"><div class="wrap top-in">
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M3 20V8l9-5 9 5v12H3Z M8 13l3 3 5-6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Контур сделки</div>
+  <div class="top-meta"><span class="demo">Демонстрация</span><span class="market">Москва · Вторичный рынок</span></div>
+</div></header>
+<main class="wrap">
+  <section class="intro">
+    <div><p class="eyebrow">КАРТОЧКА СДЕЛКИ · КС-001</p><h1>Предварительная<br>проверка сделки</h1><p class="intro-copy">Сверьте историю квартиры, документы и условия расчёта. Итоговое решение фиксирует специалист.</p></div>
+    <div class="scenario"><label for="scenario">Учебный сценарий</label><select id="scenario"><option value="blank">Пустая карточка</option><option value="typical">Типовая продажа</option><option value="representative">Продажа по доверенности</option><option value="payment">Смена получателя денег</option></select><button id="load" type="button">Загрузить пример</button></div>
+  </section>
+  <div class="stage-bar" aria-label="Этап сделки">
+    <button type="button" data-stage="0"><span>01</span> До подписания</button>
+    <button type="button" data-stage="1"><span>02</span> До регистрации</button>
+    <button type="button" data-stage="2"><span>03</span> До расчётов</button>
+  </div>
+  <div class="grid">
+    <section class="panel checks" aria-labelledby="checks-title">
+      <div class="panel-head"><div><h2 id="checks-title">Проверки</h2><p id="stage-help"></p></div><span class="count" id="total-count"></span></div>
+      <div class="categories" id="groups" role="group" aria-label="Раздел проверки"></div>
+      <div id="rules"></div>
+    </section>
+    <aside class="side">
+      <section class="panel result" aria-labelledby="result-title">
+        <p class="eyebrow">ПРЕДВАРИТЕЛЬНОЕ ЗАКЛЮЧЕНИЕ</p>
+        <div class="status" id="status" role="status"><span class="status-icon" aria-hidden="true"></span><div><h2 id="result-title">Загрузка…</h2><p id="result-help"></p></div></div>
+        <div class="progress-label"><span>Полнота проверки</span><strong id="progress-label"></strong></div><progress id="progress" value="0" max="24" aria-label="Полнота проверки"></progress>
+        <ul class="findings" id="findings"></ul>
+        <button class="primary" type="button" id="export">Скачать заключение</button>
+      </section>
+      <section class="panel review">
+        <h2>Решение специалиста</h2>
+        <p>Фиксируется для текущего этапа.</p>
+        <label class="sr" for="decision">Решение специалиста</label>
+        <select id="decision"><option value="">Выберите решение</option><option value="continue">Продолжить</option><option value="review">Назначить проверку</option><option value="pause">Поставить на паузу</option></select>
+        <button type="button" id="save" class="secondary">Зафиксировать решение</button>
+        <p class="feedback" id="decision-state" role="status"></p>
+      </section>
+    </aside>
+  </div>
+  <details class="panel journal"><summary>Журнал действий <span id="journal-count"></span></summary><ol id="journal-list"></ol></details>
+  <footer><span>Учебные данные хранятся в этом браузере. Используйте только вымышленные сведения.</span><a href="https://github.com/bmdhdhdjdjd-creator/kontur-sdelki-mvp" rel="noopener noreferrer">Исходный код</a><button id="clear" type="button">Сбросить карточку</button></footer>
+</main>
+<template id="rule-template"><article class="rule"><div><h3></h3><p class="source"></p><p class="checked-at"></p></div><div><label class="sr"></label><select></select></div></article></template>
+</body>
+</html>

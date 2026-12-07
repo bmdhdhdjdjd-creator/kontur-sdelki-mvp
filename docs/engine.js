@@ -1,0 +1,22 @@
+export const labels = {
+  unknown: 'Не проверено', ok: 'Подтверждено', risk: 'Есть сигнал', na: 'Не применимо'
+};
+
+export const outcomes = {
+  incomplete: ['Недостаточно данных', 'Завершите применимые проверки текущего этапа.'],
+  continue: ['Можно продолжить', 'По заполненным проверкам этого этапа сигналы не выявлены.'],
+  review: ['Нужна проверка юриста', 'Разберите выявленные обстоятельства до следующего шага.'],
+  pause: ['Рекомендуется пауза', 'Перед продолжением разберите критичные сигналы со специалистом.']
+};
+
+export function assess(rules, answers, stage) {
+  const eligible = rules.filter(rule => rule.stage <= stage);
+  const signals = eligible.filter(rule => answers[rule.id]?.value === 'risk')
+    .sort((a, b) => Number(b.critical) - Number(a.critical));
+  const missing = eligible.filter(rule => !answers[rule.id] || answers[rule.id].value === 'unknown');
+  const type = signals.some(rule => rule.critical) ? 'pause'
+    : signals.length ? 'review'
+    : missing.length ? 'incomplete' : 'continue';
+  return {type, eligible, missing, signals, checked: eligible.length - missing.length};
+}
+
