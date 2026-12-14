@@ -1,3 +1,4 @@
+if (location.hostname.endsWith('.github.io')) location.replace('https://kontur-cabinet-production.up.railway.app/');
 const $ = s => document.querySelector(s);
 const names = {continue:'Можно продолжить', review:'Нужна проверка', pause:'Рекомендуется пауза', incomplete:'Недостаточно данных'};
 const values = {unknown:'Не проверено',ok:'Подтверждено вручную',risk:'Есть сигнал',na:'Не применимо'};
