@@ -20,7 +20,7 @@ app = FastAPI(title="Контур сделки — учебный API", version=
 
 class Screening(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    stage: Literal[0, 1, 2]
+    stage: int = Field(strict=True, ge=0, le=2)
     answers: dict[str, Literal["unknown", "ok", "risk", "na"]] = Field(max_length=len(RULES))
 
 

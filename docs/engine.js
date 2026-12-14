@@ -9,12 +9,21 @@ export const outcomes = {
   pause: ['Рекомендуется пауза', 'Перед продолжением разберите критичные сигналы со специалистом.']
 };
 
+export function decisionError(value, outcome, reason) {
+  if (!['continue','review','pause'].includes(value)) return 'Выберите решение.';
+  if ((reason ?? '').trim().length < 10) return 'Укажите обоснование решения — не менее 10 символов.';
+  if (value === 'continue' && outcome !== 'continue') return 'Устраните сигналы и завершите повторную сверку перед продолжением.';
+  return '';
+}
+
 export function assess(rules, answers, stage) {
   const eligible = rules.filter(rule => rule.stage <= stage);
   const signals = eligible.filter(rule => answers[rule.id]?.value === 'risk')
     .sort((a, b) => Number(b.critical) - Number(a.critical));
   const missing = eligible.filter(rule => {
-    const value = answers[rule.id]?.value;
+    const answer = answers[rule.id];
+    if (answer?.phase !== stage) return true;
+    const value = answer?.value;
     return value !== 'ok' && value !== 'risk' && !(value === 'na' && rule.allow_na);
   });
   const type = signals.some(rule => rule.critical) ? 'pause'

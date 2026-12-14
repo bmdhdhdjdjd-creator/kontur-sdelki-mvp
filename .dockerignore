@@ -1,0 +1,10 @@
+.git
+.venv
+work
+node_modules
+test-results
+tests
+.env*
+*.key
+*.sqlite
+*.enc
