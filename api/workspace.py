@@ -20,6 +20,9 @@ from sqlalchemy.exc import SQLAlchemyError
 from .main import GROUPS, RULES, Screening, evaluate
 from .security import check_password, digest, hash_password
 from .storage import attempts, cases, connect, documents, events, sessions, users
+from .registration import identifier, install
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 
 ROOT = Path(__file__).resolve().parents[1]
 RULE_VERSION = hashlib.sha256((ROOT/'docs/rules.json').read_bytes()).hexdigest()
@@ -45,7 +48,7 @@ class Model(BaseModel):
     model_config = ConfigDict(extra='forbid')
 
 class Login(Model):
-    username: str = Field(min_length=1, max_length=80)
+    username: str = Field(min_length=1, max_length=254)
     password: str = Field(min_length=1, max_length=256)
 
 class NewCase(Model):
@@ -95,6 +98,16 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
     cipher = Fernet(encryption_key)
     app.state.engine, app.state.storage = engine, vault
     dummy_password = hash_password(secrets.token_urlsafe(32))
+    if public_origin:
+        install(app, engine, encryption_key, public_origin)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, exc):
+        return JSONResponse({'detail':'Проверьте заполненные поля.'}, status_code=422)
+
+    @app.get('/api/features')
+    def features():
+        return {'registration':bool(public_origin)}
 
     @app.middleware('http')
     async def security_headers(request, call_next):
@@ -152,13 +165,18 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
 
     @app.post('/api/login')
     def login(body: Login, request: Request, response: Response):
-        key = digest(body.username.strip().casefold())
+        name = body.username.strip()
+        if '@' in name:
+            name = identifier(name, encryption_key)
+        elif name.startswith('mail:'):
+            raise HTTPException(401, 'Введите адрес почты.')
+        key = digest(name.casefold())
         stamp = int(time.time())
         with engine.begin() as conn:
             attempt = conn.execute(select(attempts).where(attempts.c.id == key)).mappings().first()
             if attempt and attempt['until'] > stamp and attempt['count'] >= 5:
                 raise HTTPException(429, 'Слишком много попыток. Повторите через 15 минут.')
-            user = conn.execute(select(users).where(users.c.username == body.username.strip())).mappings().first()
+            user = conn.execute(select(users).where(users.c.username == name)).mappings().first()
             valid = check_password(body.password, user['password'] if user else dummy_password)
             if not user or not valid:
                 count = attempt['count']+1 if attempt and attempt['until'] > stamp else 1

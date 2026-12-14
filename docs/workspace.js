@@ -43,7 +43,7 @@ async function listCases(selected=current?.id){
 async function enter(){
   clearPrivateState();
   const catalog=await api('/rules');groups=catalog.groups;$('#version').textContent='Правила · '+catalog.version.slice(0,12);
-  $('#identity').textContent=me.username+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
+  $('#identity').textContent=(me.username.startsWith('mail:')?'Мой кабинет':me.username)+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
   $('#login-panel').hidden=true;$('#cabinet').hidden=false;$('#logout').hidden=false;
   const sources=await api('/sources');$('#sources').replaceChildren();
   for(const source of sources){const item=element('div',undefined,'source-card');item.append(element('strong',source.name),element('span','Не подключён'),element('p',source.detail));$('#sources').append(item);}
@@ -91,7 +91,7 @@ async function extras(){
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 function ensureSaved(){if(Object.keys(pending).length)throw new Error('Сначала сохраните изменённые отметки.');}
 $('#login-form').onsubmit=run(async()=>{me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
-$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});location.reload();});
+$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();location.replace('/');if(!location.hash)location.reload();});
 $('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await listCases(c.id);await openCase(c.id);});
 $('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
 $('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;await listCases();if(current)await openCase(current.id);});
@@ -119,4 +119,42 @@ $('#report-text').onclick=run(async()=>{
   download(new Blob(['\uFEFF',lines.join('\r\n')],{type:'text/plain;charset=utf-8'}),'kontur-zaklyuchenie.txt');
 });
 window.addEventListener('beforeunload',event=>{if(Object.keys(pending).length){event.preventDefault();event.returnValue='';}});
-try{me=await api('/me');await enter();}catch{message('Войдите с учётной записью, выданной администратором.');}
+function mode(name){
+  message('');
+  for(const id of ['login','register','verify'])$('#'+id+'-form').hidden=id!==name;
+  $('#signin').setAttribute('aria-pressed',name==='login');
+  $('#signup').setAttribute('aria-pressed',name!=='login');
+  $('#title').textContent={login:'Вход в кабинет',register:'Создать аккаунт',verify:'Проверьте почту'}[name];
+  $('#otp').value='';$('#password').value='';$('#new-password').value='';
+}
+$('#signin').onclick=()=>mode('login');
+$('#signup').onclick=$('#change').onclick=()=>mode('register');
+let timer;
+$('#register-form').onsubmit=$('#resend').onclick=run(async()=>{
+  const email=$('#email').value.trim();
+  await api('/register/send',{method:'POST',body:{email}});
+  mode('verify');
+  $('#destination').textContent='Код для '+email+' действует 5 минут. Если аккаунт уже есть, выберите «Вход».';
+  const until=Date.now()+60000;
+  clearInterval(timer);
+  $('#resend').disabled=true;delete $('#resend').dataset.busyDisabled;
+  timer=setInterval(()=>{
+    const left=Math.ceil((until-Date.now())/1000);
+    $('#resend').textContent=left>0?'Повторить через '+left+' с':'Отправить ещё раз';
+    if(left<=0){clearInterval(timer);$('#resend').disabled=false;delete $('#resend').dataset.busyDisabled;}
+  },500);
+});
+$('#verify-form').onsubmit=run(async()=>{
+  const email=$('#email').value.trim(),password=$('#new-password').value;
+  await api('/register/confirm',{method:'POST',body:{email,password,code:$('#otp').value}});
+  mode('login');$('#username').value=email;
+  me=await api('/login',{method:'POST',body:{username:email,password}});
+  await enter();
+});
+mode('login');
+try{
+  const features=await api('/features');
+  $('#tabs').hidden=!features.registration;
+  if(features.registration&&location.hash==='#register')mode('register');
+  me=await api('/me');await enter();
+}catch(e){if(e.message!=='Войдите в кабинет.')message(e.message);}

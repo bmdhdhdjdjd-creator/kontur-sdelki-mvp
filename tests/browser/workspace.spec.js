@@ -1,4 +1,23 @@
 import {test,expect} from '@playwright/test';
+test('mobile registration verifies code and permits subsequent login',async({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/#register');
+  await page.locator('#email').fill('new@example.org');
+  await page.locator('#register-form button').click();
+  await page.locator('#new-password').fill('synthetic-password-123');
+  await page.locator('#otp').fill('111111');
+  await page.locator('#verify-form .primary').click();
+  await expect(page.locator('#message')).toContainText('не подтверждена');
+  await page.locator('#otp').fill('012345');
+  await page.locator('#verify-form .primary').click();
+  await expect(page.locator('#identity')).toContainText('Аналитик');
+  await page.locator('#logout').click();
+  await page.locator('#signin').click();
+  await page.locator('#username').fill('new@example.org');
+  await page.locator('#password').fill('synthetic-password-123');
+  await page.locator('#login-form button').click();
+  await expect(page.locator('#cabinet')).toBeVisible();
+});
 async function login(page,name='reviewer'){
   await page.getByLabel('Логин',{exact:true}).fill(name);
   await page.getByLabel('Пароль',{exact:true}).fill('test-password-long-123');
