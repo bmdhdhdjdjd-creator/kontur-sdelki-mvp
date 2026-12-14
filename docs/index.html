@@ -7,7 +7,8 @@
 <title>Контур сделки — предварительная проверка</title>
 <link rel="stylesheet" href="./style.css?v=4">
 <script type="module" src="./app.js"></script>
-<link rel="stylesheet" href="./refresh.css"></head>
+<link rel="stylesheet" href="./refresh.css">
+<link rel="stylesheet" href="./lower.css"></head>
 <body>
 <div class="hero">
   <header class="wrap top-in">
@@ -69,6 +70,89 @@
   <details class="panel journal" id="journal"><summary>Журнал действий <span id="journal-count"></span></summary><ol id="journal-list"></ol></details>
   <footer><span>Учебные данные хранятся в этом браузере. Используйте только вымышленные сведения.</span><a href="https://github.com/bmdhdhdjdjd-creator/kontur-sdelki-mvp" rel="noopener noreferrer">Исходный код</a><button id="clear" type="button">Сбросить карточку</button></footer>
 </main>
+<section class="fraud" id="fraud" aria-labelledby="fraud-title">
+  <div class="lower-wrap">
+    <div>
+      <h2 id="fraud-title">Сообщить о мошенничестве</h2>
+      <p>Подготовьте черновик обращения. Укажите, когда и как с вами связались и что предложили сделать.</p>
+      <p>Форма не отправляет данные. Чтобы подать обращение, перейдите в раздел «Приём обращений» на сайте МВД.</p>
+      <a href="https://мвд.рф/" target="_blank" rel="noreferrer">Перейти на сайт МВД России ↗</a>
+    </div>
+    <form id="draft" autocomplete="off">
+      <input id="author" aria-label="Ваше имя" placeholder="Ваше имя" maxlength="100">
+      <input id="reply" aria-label="Телефон или e-mail" placeholder="Телефон или e-mail" maxlength="254">
+      <textarea id="story" aria-label="Описание ситуации" placeholder="Описание ситуации" required maxlength="5000" spellcheck="false"></textarea>
+      <button type="submit">Скачать черновик</button>
+      <span role="status"></span>
+    </form>
+  </div>
+</section>
+<section class="news" id="news" aria-labelledby="news-title">
+  <div class="lower-wrap">
+    <h2 id="news-title">Новости</h2>
+    <div class="headlines">
+      <a href="https://tass.ru/nedvizhimost/28383047" target="_blank" rel="noreferrer">
+        <svg viewBox="0 0 400 140" aria-hidden="true">
+          <path d="M0 120h400M90 120V49h64M246 66h64v54M149 120V20h91v100M170 120V95h22v25"/>
+          <path d="M108 69h22m-22 22h22m40-48h12m22 0h12m-46 24h12m22 0h12"/>
+          <g transform="rotate(-12 260 85)"><rect x="222" y="58" width="85" height="55" rx="8" fill="#f9e4ae"/><path d="M253 99l23-26"/><circle cx="254" cy="77" r="4"/><circle cx="275" cy="95" r="4"/></g>
+        </svg>
+        <time datetime="2026-12-04">04.12.2026</time> · ТАСС
+        <h3>Срочная продажа со скидкой. Как мошенники торопят покупателей квартир</h3>
+      </a>
+      <a href="https://www.kommersant.ru/doc/9128909" target="_blank" rel="noreferrer">
+        <svg viewBox="0 0 400 140" aria-hidden="true">
+          <path d="M70 120h260M136 120V35h86l26 26v59" fill="#fff"/><path d="M222 35v26h26m-90 2h40m-40 18h62m-62 18h24"/>
+          <g transform="rotate(32 250 75)"><rect x="214" y="48" width="72" height="42" rx="6" fill="#f9e4ae"/><path d="M227 48v42m46-42v42m-23 0v35"/></g>
+        </svg>
+        <time datetime="2026-11-24">24.11.2026</time> · Коммерсантъ
+        <h3>В Ленобласти дело о мошенничестве с квартирами на 17,7 млн рублей передали в суд</h3>
+      </a>
+      <a href="https://realty.rbc.ru/amp/news/6ada9ee083ae8fab3cf560dc" target="_blank" rel="noreferrer">
+        <svg viewBox="0 0 400 140" aria-hidden="true">
+          <path d="M60 120h280"/><rect x="105" y="24" width="157" height="96" rx="8" fill="#fff"/>
+          <path d="M105 45h157m-141-10h2m10 0h2m10 0h2m-18 46 29-22 29 22m-50-5v27h42V76m22-10h37m-37 15h21"/>
+          <circle cx="245" cy="82" r="27" fill="#f9e4ae"/><path d="M265 101l26 25m-46-57v15m0 10v1"/>
+        </svg>
+        <time datetime="2026-11-13">13.11.2026</time> · РБК Недвижимость
+        <h3>Как распознать фальшивое объявление об аренде квартиры</h3>
+      </a>
+    </div>
+  </div>
+</section>
+<footer class="site-bottom">
+  <div class="lower-wrap">
+    <div><strong>Контур сделки</strong><p>Предварительная проверка<br>сделок с квартирами в Москве</p></div>
+    <nav aria-label="Ссылки внизу страницы">
+      <button data-info="about">О проекте</button>
+      <a href="#assessment">Проверка сделки</a>
+      <a href="#fraud">Сообщить о мошенничестве</a>
+      <a href="#news">Новости</a>
+      <button data-info="contacts">Контакты</button>
+      <button data-info="privacy">Политика конфиденциальности</button>
+    </nav>
+  </div>
+</footer>
+<dialog id="about" aria-labelledby="about-title">
+  <h2 id="about-title">О проекте</h2>
+  <p>«Контур сделки» помогает проверить документы, условия договора и порядок расчётов при покупке квартиры. В демоверсии можно пройти три этапа проверки и скачать предварительное заключение.</p>
+  <p>Реестры пока не подключены. Итоговое решение принимает специалист.</p>
+  <button>Закрыть</button>
+</dialog>
+<dialog id="contacts" aria-labelledby="contacts-title">
+  <h2 id="contacts-title">Контакты</h2>
+  <p>О технических ошибках можно сообщить <a href="https://github.com/bmdhdhdjdjd-creator/kontur-sdelki-mvp/issues" target="_blank" rel="noreferrer">на GitHub проекта ↗</a>. Обсуждения публичные. Не публикуйте личные данные и документы.</p>
+  <p>Сообщения о мошенничестве направляйте через <a href="https://мвд.рф/" target="_blank" rel="noreferrer">сайт МВД России ↗</a>.</p>
+  <button>Закрыть</button>
+</dialog>
+<dialog id="privacy" aria-labelledby="privacy-title">
+  <h2 id="privacy-title">Политика конфиденциальности</h2>
+  <p>Демоверсия хранит учебную карточку и журнал в браузере. Чтобы очистить их, нажмите «Сбросить карточку» под журналом. Используйте только вымышленные данные.</p>
+  <p>Черновик обращения создаётся на устройстве. Сайт не передаёт содержимое формы на сервер. Скачанный файл остаётся на устройстве, пока вы его не удалите.</p>
+  <p>У личного кабинета отдельное хранилище на сервере. При регистрации адрес электронной почты используется для отправки кода подтверждения. При переходе на внешние сайты действуют их правила обработки данных.</p>
+  <button>Закрыть</button>
+</dialog>
+<script type="module" src="./lower.js"></script>
 <template id="rule-template"><article class="rule"><div><h3></h3><p class="source"></p><p class="checked-at"></p></div><div><label class="sr"></label><select></select></div></article></template>
 </body>
 </html>

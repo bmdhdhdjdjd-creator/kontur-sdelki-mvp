@@ -1,0 +1,53 @@
+.lower-wrap {
+  width: min(1280px, 89%);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 6%;
+}
+.lower-wrap h2 { font-size: clamp(26px, 2.5vw, 35px); font-weight: 700; line-height: 1.2; }
+.fraud { background: #192b4d; color: white; padding: 36px 0 54px; }
+.fraud p { color: #d8e1ee; max-width: 450px; font-size: 17px; margin: 20px 0; }
+.fraud a { color: white; text-underline-offset: 5px; }
+#draft { display: grid; gap: 12px; }
+#draft input, #draft textarea {
+  margin: 0; border: none; padding: 18px 20px; font: inherit; color: #192b4d;
+  width: 100%; min-width: 0; border-radius: 6px; background: white;
+}
+#draft textarea { min-height: 112px; }
+#draft button, dialog button {
+  justify-self: start; padding: 16px 26px; margin-top: 14px; border: none;
+  background: #c39e54; color: #101e36; border-radius: 6px; font-weight: 700;
+}
+#draft button:hover, dialog button:hover { background: #dfbd75; }
+#draft span:empty { display: none; }
+.news { background: white; padding: 56px 0 88px; color: #192b4d; }
+.news .lower-wrap { display: block; }
+.headlines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 30px; }
+.headlines a { text-decoration: none; font-size: 14px; color: #59667c; }
+.headlines time { color: #916419; }
+.headlines svg {
+  width: 100%; display: block; margin-bottom: 17px; background: #dfe8f3;
+  stroke: #213a5b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none;
+}
+.headlines a:nth-child(2) svg { background: #f2eadb; }
+.headlines a:nth-child(3) svg { background: #dae8ea; }
+.headlines h3 { margin: 9px 0 0; font-size: 19px; color: #192b4d; }
+.headlines a:hover h3, .site-bottom nav > :hover { text-decoration: underline; text-underline-offset: 4px; }
+.site-bottom { display: block; background: #12203b; color: #cbd5e6; font-size: 16px; padding: 44px 0 66px; }
+.site-bottom strong { font-size: 23px; color: white; }
+.site-bottom nav { display: grid; justify-items: start; }
+.site-bottom nav > * {
+  color: inherit; font: inherit; background: none; border: none; padding: 9px 0;
+  text-decoration: none; text-align: left;
+}
+.site-bottom nav { margin-top: -9px; }
+.site-bottom :focus-visible, .fraud :focus-visible { outline-color: #f8d99b; }
+dialog { width: min(92%, 540px); padding: 30px; color: #192b4d; border: none; border-radius: 14px; }
+dialog::backdrop { background: #0b1d39aa; }
+@media (max-width: 780px) {
+  .lower-wrap, .headlines { grid-template-columns: 1fr; }
+  .lower-wrap { width: min(540px, calc(100% - 40px)); }
+  .news, .fraud, .site-bottom { padding: 36px 0; }
+  .site-bottom nav > * { min-height: 44px; }
+}
