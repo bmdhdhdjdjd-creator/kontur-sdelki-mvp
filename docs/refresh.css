@@ -12,6 +12,10 @@
 .hero .signup{display:inline-flex;align-items:center;min-height:44px}
 .workspace-wrap .login p{overflow-wrap:anywhere}
 .workspace-header{padding:18px 5%;justify-content:space-between}
+.workspace-header .back-home{display:inline-flex;align-items:center;min-height:44px;color:#14537c;text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
+.workspace-header .back-home:hover{text-decoration:underline;text-underline-offset:4px}
+.workspace-header:has(#logout:not([hidden])) .back-home{display:none}
+@media(max-width:410px){.workspace-header{gap:8px;padding:12px 4%}.workspace-header .brand{font-size:15px;gap:5px}.workspace-header .back-home{font-size:14px}}
 .workspace-header .brand{text-decoration:none;color:#163c5c}
 .workspace-header .brand:before{content:'◇';font-size:27px}
 .workspace-wrap .panel{padding:22px}
