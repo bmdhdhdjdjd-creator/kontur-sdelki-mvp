@@ -4,15 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#152c46">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="apple-touch-icon" href="./icon-180.png">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>Контур сделки — предварительная проверка</title>
-<link rel="stylesheet" href="./style.css?v=5">
+<link rel="stylesheet" href="./style.css?v=6">
 <script type="module" src="./app.js"></script>
-<link rel="stylesheet" href="./refresh.css?v=2">
+<link rel="stylesheet" href="./refresh.css?v=3">
 <link rel="stylesheet" href="./lower.css?v=2"></head>
 <body>
 <div class="hero">
   <header class="wrap top-in">
-    <a class="brand" href="./"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12H3Z M8 13l3 3 5-6"/></svg></span>Контур сделки</a>
+    <a class="brand" href="./"><img class="brand-icon" src="./icon.svg" width="38" height="38" alt="">Контур сделки</a>
     <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал</a></nav>
     <div class="account-actions">
       <a class="cabinet-link" href="https://kontur-cabinet-production.up.railway.app/">Войти в кабинет</a>
@@ -22,7 +28,6 @@
   <div class="wrap intro">
     <h1>Проверка сделки<br>с квартирой</h1>
     <p class="intro-copy">Сверьте документы и условия расчёта до подписания договора.</p>
-    <a class="primary hero-action" href="#assessment">Попробовать демо</a>
   </div>
 </div>
 <main class="wrap">
@@ -134,6 +139,7 @@
     <div><strong>Контур сделки</strong><p>Предварительная проверка<br>сделок с квартирами в Москве</p></div>
     <nav aria-label="Ссылки внизу страницы">
       <button data-info="about">О проекте</button>
+      <button id="install" data-info="install-info">Установить приложение</button>
       <a href="#assessment">Проверка сделки</a>
       <a href="#fraud">Сообщить о мошенничестве</a>
       <a href="./news.html">Новости</a>
@@ -142,6 +148,12 @@
     </nav>
   </div>
 </footer>
+<dialog id="install-info" aria-labelledby="install-title">
+  <h2 id="install-title">Установить приложение</h2>
+  <p><strong>Android</strong> · В меню Chrome выберите «Добавить на главный экран», затем «Установить».</p>
+  <p><strong>iPhone и iPad</strong> · В Safari нажмите «Поделиться» → «На экран Домой». Если доступен пункт «Открывать как веб-приложение», включите его и нажмите «Добавить».</p>
+  <button>Закрыть</button>
+</dialog>
 <dialog id="about" aria-labelledby="about-title">
   <h2 id="about-title">О проекте</h2>
   <p>«Контур сделки» помогает проверить документы, условия договора и порядок расчётов при покупке квартиры. В демоверсии можно пройти три этапа проверки и скачать предварительное заключение.</p>
@@ -151,19 +163,15 @@
 <dialog id="contacts" aria-labelledby="contacts-title">
   <h2 id="contacts-title">Контакты</h2>
   <p class="draft-note">Раздел в разработке. Список контактов ещё будет уточняться.</p>
-  <p>О технических ошибках можно сообщить <a href="https://github.com/bmdhdhdjdjd-creator/kontur-sdelki-mvp/issues" target="_blank" rel="noreferrer">на GitHub проекта ↗</a>. Обсуждения публичные. Не публикуйте личные данные и документы.</p>
   <p>Сообщения о мошенничестве направляйте через <a href="https://мвд.рф/" target="_blank" rel="noreferrer">сайт МВД России ↗</a>.</p>
   <button>Закрыть</button>
 </dialog>
 <dialog id="privacy" aria-labelledby="privacy-title">
   <h2 id="privacy-title">Политика конфиденциальности</h2>
   <p class="draft-note">Раздел в разработке. Текст политики предварительный и требует доработки.</p>
-  <p>Демоверсия хранит учебную карточку и журнал в браузере. Чтобы очистить их, нажмите «Сбросить карточку» под журналом. Используйте только вымышленные данные.</p>
-  <p>Черновик обращения создаётся на устройстве. Сайт не передаёт содержимое формы на сервер. Скачанный файл остаётся на устройстве, пока вы его не удалите.</p>
-  <p>У личного кабинета отдельное хранилище на сервере. При регистрации адрес электронной почты используется для отправки кода подтверждения. При переходе на внешние сайты действуют их правила обработки данных.</p>
   <button>Закрыть</button>
 </dialog>
-<script type="module" src="./lower.js"></script>
+<script type="module" src="./lower.js?v=2"></script>
 <template id="rule-template"><article class="rule"><div><h3></h3><p class="source"></p><p class="checked-at"></p></div><div><label class="sr"></label><select></select></div></article></template>
 </body>
 </html>

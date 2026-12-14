@@ -1,0 +1,17 @@
+{
+  "name": "Контур сделки",
+  "short_name": "Контур сделки",
+  "description": "Предварительная проверка сделки с квартирой",
+  "lang": "ru",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3f6fa",
+  "theme_color": "#152c46",
+  "icons": [
+    {"src":"./icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"./icon-512.png","type":"image/png","sizes":"512x512"},
+    {"src":"./icon-512.png","type":"image/png","sizes":"512x512","purpose":"maskable"}
+  ]
+}

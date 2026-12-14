@@ -1,7 +1,17 @@
 :root{background:#f3f6fa;color:#182e45}
-.panel,.stage-bar button,.rule select,select{border-radius:14px}
+.panel,.rule select,select{border-radius:14px}
 .panel{border:1px solid #dce5ee;box-shadow:0 4px 18px #12385906}
-.stage-bar button{background:#fff;color:#35516a;border:1px solid #d5e0e9}
+.brand-icon { border-radius: 11px; }
+.stage-bar, .workspace-wrap .stage-bar {
+  gap: 0;
+  border-radius: 16px;
+  background: white;
+  box-shadow: 0 5px 20px #10263e12, 0 0 0 1px #d5e0e9;
+}
+.stage-bar button { background: white; color: #35516a; border: 0; border-radius: 0; }
+.stage-bar button:first-child { border-radius: 16px 0 0 16px; }
+.stage-bar button:last-child { border-radius: 0 16px 16px 0; }
+.stage-bar button:focus-visible { outline-offset: -5px; outline-color: #d6a856; }
 .stage-bar button[aria-pressed=true]{background:#164f77;color:white;border-color:#164f77}
 .stage-bar svg{stroke:currentColor}
 .stage-bar button:hover{background:#e3edf6;color:#163c5c}
@@ -40,3 +50,35 @@ summary{cursor:pointer;font-weight:600}
 .workspace-wrap .panel-head{gap:14px}
 @media(max-width:650px){.workspace-wrap .panel{padding:16px}.workspace-wrap .checks{padding:0}.workspace-wrap .stage-bar button{font-size:12px}.workspace-wrap .grid>*{min-width:0}.workspace-wrap .login{padding:24px}.workspace-header span{display:none}}
 .login[inert]{visibility:hidden}
+
+@media (max-width: 680px) {
+  .intro { padding-block: 34px 56px; }
+  .intro-copy { margin-top: 12px; }
+  .stage-bar button { min-height: 96px; }
+  .stage-bar strong { max-width: 10ch; }
+  .categories button, .scenario button, .secondary, select { min-height: 44px; }
+  select, textarea, input, .workspace-wrap input { font-size: 16px; }
+  .rule select { width: 100%; }
+  .assessment-head { padding-top: 26px; grid-template-columns: minmax(0, 1fr); }
+  .scenario { width: 100%; }
+  .scenario button { justify-self: stretch; border-radius: 12px; }
+  #stage-help { min-height: 4.65em; }
+  .assessment-head h2::before { display: none; }
+  .workspace-wrap .stage-bar button { padding-inline: 2px; }
+  .site-bottom { padding-bottom: calc(36px + env(safe-area-inset-bottom)); }
+}
+@media (display-mode: standalone) {
+  #install { display: none; }
+  .top-in { padding-top: max(14px, env(safe-area-inset-top)); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+  .brand-icon { animation: reveal-mark .5s ease-out; }
+  .intro, .login:not([inert]), dialog[open] { animation: reveal .36s ease-out; }
+  .stage-bar button, .categories button, .primary, .account-actions a {
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .rule { animation: reveal .18s ease-out; }
+  @keyframes reveal { from { opacity: 0; transform: translateY(5px); } }
+  @keyframes reveal-mark { from { opacity: 0; transform: scale(.78); } }
+}

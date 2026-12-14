@@ -25,8 +25,36 @@ draft.addEventListener('submit', event => {
   status.textContent = 'Черновик создан. Для отправки перейдите на сайт МВД.';
 });
 
+let installPrompt;
+window.addEventListener('beforeinstallprompt', event => {
+  event.preventDefault();
+  installPrompt = event;
+});
+window.addEventListener('appinstalled', () => {
+  installPrompt = null;
+  document.getElementById('install').hidden = true;
+});
+
 for (const button of document.querySelectorAll('[data-info]')) {
   const dialog = document.getElementById(button.dataset.info);
-  button.addEventListener('click', () => dialog.showModal());
+  button.addEventListener('click', async () => {
+    if (button.id === 'install' && installPrompt) {
+      const prompt = installPrompt;
+      installPrompt = null;
+      try {
+        await prompt.prompt();
+        return;
+      } catch {
+        // Fall back to platform-specific instructions.
+      }
+    }
+    dialog.showModal();
+  });
   dialog.querySelector('button').addEventListener('click', () => dialog.close());
+}
+
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    console.warn('Автономная версия недоступна');
+  });
 }
