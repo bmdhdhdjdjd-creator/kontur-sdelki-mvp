@@ -37,3 +37,4 @@ summary{cursor:pointer;font-weight:600}
 .workspace-wrap .side{min-width:0}
 .workspace-wrap .panel-head{gap:14px}
 @media(max-width:650px){.signup{margin-left:0}.workspace-wrap .panel{padding:16px}.workspace-wrap .checks{padding:0}.workspace-wrap .stage-bar button{font-size:12px}.workspace-wrap .grid>*{min-width:0}.workspace-wrap .login{padding:24px}.workspace-header span{display:none}}
+.login[inert]{visibility:hidden}

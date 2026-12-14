@@ -91,7 +91,7 @@ async function extras(){
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 function ensureSaved(){if(Object.keys(pending).length)throw new Error('Сначала сохраните изменённые отметки.');}
 $('#login-form').onsubmit=run(async()=>{me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
-$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();location.replace('/');if(!location.hash)location.reload();});
+$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();history.replaceState(null,'','/');location.reload();});
 $('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await listCases(c.id);await openCase(c.id);});
 $('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
 $('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;await listCases();if(current)await openCase(current.id);});
@@ -152,9 +152,11 @@ $('#verify-form').onsubmit=run(async()=>{
   await enter();
 });
 mode('login');
+$('#login-panel').inert=true;
 try{
   const features=await api('/features');
   $('#tabs').hidden=!features.registration;
   if(features.registration&&location.hash==='#register')mode('register');
   me=await api('/me');await enter();
 }catch(e){if(e.message!=='Войдите в кабинет.')message(e.message);}
+finally{$('#login-panel').inert=false;}
