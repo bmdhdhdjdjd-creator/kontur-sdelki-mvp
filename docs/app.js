@@ -1,4 +1,4 @@
-import {assess, labels, outcomes} from './engine.js';
+import {assess, labels, outcomes, decisionError} from './engine.js';
 
 const $ = selector => document.querySelector(selector);
 const response = await fetch(new URL('./rules.json', import.meta.url)).catch(() => null);
@@ -93,9 +93,9 @@ function renderRules() {
     }
     const refresh = () => {
       const answer = state.answers[rule.id];
-      select.value = answer?.value === 'na' && !rule.allow_na ? 'unknown' : answer?.value ?? 'unknown';
+      select.value = answer?.phase !== state.stage || (answer?.value === 'na' && !rule.allow_na) ? 'unknown' : answer?.value ?? 'unknown';
       select.dataset.value = select.value;
-      date.textContent = answer ? 'Отметка от ' + format(answer.date) : '';
+      date.textContent = answer ? (answer.phase !== state.stage ? 'Требуется повторная сверка. Предыдущая отметка: ' + labels[answer.value] + ' · ' : 'Отметка от ') + format(answer.date) : '';
     };
     refresh();
     select.onchange = () => { selectValue(rule, select.value); refresh(); };
@@ -116,6 +116,8 @@ function renderSummary() {
   if (result.missing.length) addItem(list, 'Осталось проверить: ' + result.missing.length);
   const decision = state.decisions[state.stage];
   $('#decision').value = decision?.value ?? '';
+  $('#decision-reason').value = decision?.reason ?? '';
+  $('#decision').querySelector('[value="continue"]').disabled = result.type !== 'continue';
   $('#decision-state').textContent = decision ? decisions[decision.value] + ' · ' + format(decision.date) : '';
   $('#save').disabled = !$('#decision').value;
   const journal = $('#journal-list');
@@ -139,7 +141,7 @@ function loadScenario(id) {
   if (id !== 'blank') {
     const date = now();
     for (const rule of rules.filter(rule => rule.stage <= state.stage)) {
-      state.answers[rule.id] = {value: ['authority','minors','enforcement','lastchange'].includes(rule.id) ? 'na' : 'ok', date, phase: rule.stage};
+      state.answers[rule.id] = {value: ['authority','minors','enforcement','lastchange'].includes(rule.id) ? 'na' : 'ok', date, phase: state.stage};
     }
     if (id === 'representative') state.answers.authority.value = 'risk';
     if (id === 'payment') {
@@ -154,7 +156,12 @@ function loadScenario(id) {
 }
 for (const button of document.querySelectorAll('[data-stage]')) {
   button.onclick = () => {
-    state.stage = Number(button.dataset.stage);
+    const nextStage = Number(button.dataset.stage);
+    if (nextStage !== state.stage) {
+      for (const answer of Object.values(state.answers)) answer.phase = -1;
+      state.decisions = {};
+    }
+    state.stage = nextStage;
     persist();
     render();
   };
@@ -173,8 +180,11 @@ $('#save').onclick = () => {
   const value = $('#decision').value;
   if (!Object.hasOwn(decisions, value)) return;
   const {type} = assess(rules, state.answers, state.stage);
-  state.decisions[state.stage] = {value, outcome: type, date: now()};
-  log('Решение специалиста — ' + decisions[value] + '. Заключение на момент решения: ' + outcomes[type][0]);
+  const reason = $('#decision-reason').value.trim();
+  const error = decisionError(value, type, reason);
+  if (error) { $('#decision-state').textContent = error; return; }
+  state.decisions[state.stage] = {value, reason, outcome: type, date: now()};
+  log('Решение специалиста — ' + decisions[value] + '. Обоснование: ' + reason + '. Заключение на момент решения: ' + outcomes[type][0]);
   renderSummary();
 };
 $('#export').onclick = () => {
@@ -187,6 +197,7 @@ $('#export').onclick = () => {
     'Результат: ' + outcomes[result.type][0],
     'Проверки с отметками: ' + result.checked + ' из ' + result.eligible.length,
     'Решение специалиста: ' + (decision ? decisions[decision.value] + ' (' + format(decision.date) + ')' : 'не зафиксировано'),
+    'Обоснование: ' + (decision?.reason ?? 'не указано'),
     '', 'ПРОВЕРКИ', ...result.eligible.map(rule => {
       const answer = state.answers[rule.id];
       return rule.label + ' — ' + labels[result.missing.includes(rule) ? 'unknown' : answer.value] +

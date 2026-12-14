@@ -1,0 +1,36 @@
+name: Model checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-test-only
+          POSTGRES_DB: kontur_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python -m venv .venv
+      - run: .venv/bin/python -m pip install -r api/requirements-dev.txt
+      - run: .venv/bin/python -m pytest -q
+      - run: .venv/bin/python -m pytest tests/test_workspace.py -q
+        env:
+          KONTUR_TEST_POSTGRES: postgresql+psycopg://postgres:synthetic-test-only@localhost:5432/kontur_test
+      - run: npm ci
+      - run: npm test
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - run: npm audit --audit-level=high

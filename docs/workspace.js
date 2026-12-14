@@ -1,0 +1,121 @@
+const $ = s => document.querySelector(s);
+const names = {continue:'Можно продолжить', review:'Нужна проверка', pause:'Рекомендуется пауза', incomplete:'Недостаточно данных'};
+const values = {unknown:'Не проверено',ok:'Подтверждено вручную',risk:'Есть сигнал',na:'Не применимо'};
+const actions = {case_created:'Создана карточка',checks_updated:'Обновлены проверки',decision:'Решение специалиста',document_uploaded:'Загружен документ',document_downloaded:'Скачан документ'};
+let me, groups=[], current, pending={};
+let busy=false;
+function clearPrivateState(){
+  current=null;pending={};$('#case-content').hidden=true;
+  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid'])$('#'+id).replaceChildren();
+  $('#reason').value='';$('#document').value='';$('#case-list').replaceChildren(new Option('Выберите карточку',''));
+}
+function lockControls(){
+  for(const control of document.querySelectorAll('button,input,select,textarea')){
+    if(control.dataset.busyDisabled===undefined)control.dataset.busyDisabled=String(control.disabled);
+    control.disabled=true;
+  }
+}
+function unlockControls(){
+  for(const control of document.querySelectorAll('[data-busy-disabled]')){control.disabled=control.dataset.busyDisabled==='true';delete control.dataset.busyDisabled;}
+}
+const message = text => { $('#message').textContent=text; };
+const date = s => new Date(s).toLocaleString('ru-RU');
+function element(tag, text, className) {const el=document.createElement(tag);if(text!==undefined)el.textContent=text;if(className)el.className=className;return el;}
+async function api(path, options={}) {
+  const headers={...options.headers};
+  if(me)headers['X-CSRF-Token']=me.csrf;
+  if(options.body && !(options.body instanceof FormData)){headers['Content-Type']='application/json';options.body=JSON.stringify(options.body);}
+  const r=await fetch('/api'+path,{...options,headers});
+  if(!r.ok){
+    if(r.status===401){me=null;clearPrivateState();$('#cabinet').hidden=true;$('#login-panel').hidden=false;$('#logout').hidden=true;}
+    const body=await r.json().catch(()=>({}));
+    throw new Error(typeof body.detail==='string'?body.detail:`Запрос не выполнен (${r.status}). Проверьте заполненные поля.`);
+  }
+  return r.json();
+}
+function run(fn){return async event=>{event?.preventDefault();if(busy)return;busy=true;message('');lockControls();try{await fn(event);}catch(e){message(e.message);}finally{busy=false;unlockControls();}};}
+async function listCases(selected=current?.id){
+  const list=await api('/cases');$('#case-list').replaceChildren(new Option('Выберите карточку',''));
+  for(const c of list)$('#case-list').add(new Option(c.title,c.id));
+  $('#case-list').value=selected??'';
+}
+async function enter(){
+  clearPrivateState();
+  const catalog=await api('/rules');groups=catalog.groups;$('#version').textContent='Правила · '+catalog.version.slice(0,12);
+  $('#identity').textContent=me.username+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
+  $('#login-panel').hidden=true;$('#cabinet').hidden=false;$('#logout').hidden=false;
+  const sources=await api('/sources');$('#sources').replaceChildren();
+  for(const source of sources){const item=element('div',undefined,'source-card');item.append(element('strong',source.name),element('span','Не подключён'),element('p',source.detail));$('#sources').append(item);}
+  await listCases();
+}
+async function openCase(id){current=await api('/cases/'+id);pending={};render();await extras();}
+function render(){
+  $('#case-content').hidden=false;$('#current-title').textContent=current.title;$('#revision').textContent='Версия карточки '+current.revision;
+  for(const b of document.querySelectorAll('[data-phase]')){b.setAttribute('aria-pressed',Number(b.dataset.phase)===current.stage);b.disabled=Math.abs(Number(b.dataset.phase)-current.stage)>1;delete b.dataset.busyDisabled;}
+  const container=$('#workspace-rules');container.replaceChildren();
+  for(const group of groups){
+    const rules=group.rules.filter(r=>r.stage<=current.stage);if(!rules.length)continue;
+    container.append(element('h3',group.label,'group-title'));
+    for(const rule of rules){
+      const answer=current.answers[rule.id],stale=answer && answer.phase!==current.stage;
+      const article=element('article',undefined,'rule'+(stale?' stale':''));const body=element('div');
+      const title=element('label',rule.label);title.htmlFor='check-'+rule.id;
+      body.append(title,element('p','Ожидаемый источник: '+rule.source,'source'));
+      if(answer)body.append(element('p',(stale?'Нужна повторная сверка. Предыдущая отметка: ':'Ручная отметка: ')+values[answer.value]+' · '+date(answer.date),'checked-at'));
+      const select=element('select');select.id='check-'+rule.id;
+      for(const [value,label]of Object.entries(values)){if(value!=='na'||rule.allow_na)select.add(new Option(label,value));}
+      select.value=stale?'unknown':answer?.value??'unknown';
+      select.onchange=()=>{pending[rule.id]=select.value;$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
+      article.append(body,select);container.append(article);
+    }
+  }
+  $('#pending').textContent='Нет несохранённых изменений';
+  $('#outcome').textContent=names[current.assessment.outcome];$('#completeness').textContent=`Подтверждено на этом этапе: ${current.assessment.checked} из ${current.assessment.total}`;
+  $('#signals').replaceChildren();for(const rule of current.assessment.signals)$('#signals').append(element('li',rule.action));
+  const d=current.decision;$('#saved-decision').textContent=d?`${names[d.value]} · ${d.actor} · ${date(d.date)}. ${d.reason}`:'Решение ещё не зафиксировано.';
+  for(const control of $('#decision-form').elements){control.disabled=me.role==='analyst';delete control.dataset.busyDisabled;}
+  $('#workspace-decision').querySelector('[value="continue"]').disabled=current.assessment.outcome!=='continue';
+  $('#workspace-decision').value=current.assessment.outcome==='continue'?'continue':'review';
+  $('#reason').value='';
+  if(busy)lockControls();
+}
+async function extras(){
+  const [docs,audit]=await Promise.all([api(`/cases/${current.id}/documents`),api(`/cases/${current.id}/audit`)]);
+  $('#documents').replaceChildren();
+  for(const doc of docs){const li=element('li'),b=element('button',`${doc.name} · ${Math.ceil(doc.size/1024)} КБ`);b.onclick=run(async()=>{const r=await fetch(`/api/cases/${current.id}/documents/${doc.id}`);if(!r.ok)throw new Error('Не удалось скачать документ. Обновите вход и повторите.');download(await r.blob(),doc.name);await openCase(current.id);});li.append(b);$('#documents').append(li);}
+  $('#audit-valid').textContent=audit.valid?'Целостность цепочки событий подтверждена.':'Нарушена целостность журнала — требуется расследование.';
+  $('#audit-events').replaceChildren();for(const event of audit.events.toReversed()){$('#audit-events').append(element('li',`${date(event.at)} · ${event.actor} · ${actions[event.action]??event.action}`));}
+  if(busy)lockControls();
+}
+function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
+function ensureSaved(){if(Object.keys(pending).length)throw new Error('Сначала сохраните изменённые отметки.');}
+$('#login-form').onsubmit=run(async()=>{me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
+$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});location.reload();});
+$('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await listCases(c.id);await openCase(c.id);});
+$('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
+$('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;await listCases();if(current)await openCase(current.id);});
+$('#save-checks').onclick=run(async()=>{if(!Object.keys(pending).length)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage:current.stage,answers:pending}});pending={};render();await extras();message('Отметки сохранены на сервере.');});
+for(const button of document.querySelectorAll('[data-phase]'))button.onclick=run(async()=>{ensureSaved();const stage=Number(button.dataset.phase);if(stage===current.stage)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage,answers:{}}});render();await extras();});
+$('#decision-form').onsubmit=run(async()=>{ensureSaved();current=await api(`/cases/${current.id}/decision`,{method:'POST',body:{revision:current.revision,value:$('#workspace-decision').value,reason:$('#reason').value}});render();await extras();});
+$('#upload-form').onsubmit=run(async()=>{ensureSaved();const data=new FormData();data.append('file',$('#document').files[0]);await api(`/cases/${current.id}/documents`,{method:'POST',body:data});$('#document').value='';await openCase(current.id);message('Документ зашифрован и сохранён.');});
+$('#report').onclick=run(async()=>{ensureSaved();const report=await api(`/cases/${current.id}/report`);download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'kontur-report.json');});
+$('#report-text').onclick=run(async()=>{
+  ensureSaved();const report=await api(`/cases/${current.id}/report`);
+  const phases=['До подписания','До регистрации','До расчётов'];
+  const lines=['КОНТУР СДЕЛКИ — ПРЕДВАРИТЕЛЬНОЕ ЗАКЛЮЧЕНИЕ',report.title,'Карточка: '+report.id,
+    'Дата: '+date(report.generated_at),'Этап: '+phases[report.stage],'Результат: '+names[report.assessment.outcome],
+    'Подтверждено: '+report.assessment.checked+' из '+report.assessment.total,'Версия правил: '+report.assessment.rules_version,
+    '',report.notice,'','РЕШЕНИЕ СПЕЦИАЛИСТА',report.decision?`${names[report.decision.value]} · ${report.decision.actor} · ${date(report.decision.date)}\n${report.decision.reason}`:'Не зафиксировано',
+    '','ПРОВЕРКИ'];
+  for(const rule of groups.flatMap(g=>g.rules).filter(r=>r.stage<=report.stage)){
+    const a=report.answers[rule.id];lines.push(rule.label+' — '+(report.assessment.missing.includes(rule.id)?'Требуется сверка':values[a?.value]),'Ожидаемый источник: '+rule.source);
+    if(a)lines.push('Последняя ручная отметка: '+values[a.value]+' · '+date(a.date)+' · '+a.actor);
+    if(a?.value==='risk')lines.push('Действие: '+rule.action);
+  }
+  lines.push('','ДОКУМЕНТЫ');for(const d of report.documents)lines.push(d.name+' | SHA-256: '+d.digest);
+  lines.push('','ДОСТУПНОСТЬ ИСТОЧНИКОВ',...report.sources.map(s=>s.name+' — '+s.detail),'',
+    'Целостность журнала: '+(report.audit.valid?'подтверждена':'НАРУШЕНА'),'Хеш журнала: '+report.audit.head);
+  download(new Blob(['\uFEFF',lines.join('\r\n')],{type:'text/plain;charset=utf-8'}),'kontur-zaklyuchenie.txt');
+});
+window.addEventListener('beforeunload',event=>{if(Object.keys(pending).length){event.preventDefault();event.returnValue='';}});
+try{me=await api('/me');await enter();}catch{message('Войдите с учётной записью, выданной администратором.');}

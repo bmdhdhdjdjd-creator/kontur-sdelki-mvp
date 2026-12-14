@@ -2,3 +2,10 @@
 .env
 __pycache__/
 *.py[cod]
+work/
+.pytest_cache/
+node_modules/
+test-results/
+*.sqlite
+*.key
+*.enc

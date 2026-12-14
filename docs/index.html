@@ -59,6 +59,8 @@
         <p>Фиксируется для текущего этапа.</p>
         <label class="sr" for="decision">Решение специалиста</label>
         <select id="decision"><option value="">Выберите решение</option><option value="continue">Продолжить</option><option value="review">Назначить проверку</option><option value="pause">Поставить на паузу</option></select>
+        <label for="decision-reason">Обоснование решения</label>
+        <textarea id="decision-reason" minlength="10" maxlength="2000" rows="3"></textarea>
         <button type="button" id="save" class="secondary">Зафиксировать решение</button>
         <p class="feedback" id="decision-state" role="status"></p>
       </section>

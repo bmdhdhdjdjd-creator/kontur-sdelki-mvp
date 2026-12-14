@@ -218,3 +218,4 @@ footer a, footer button { color: var(--blue-dark); text-decoration: underline; f
   .rule, .panel-head, .categories { padding-inline: 14px; }
 }
 
+textarea{font:inherit;width:100%;box-sizing:border-box;border:1px solid #d4ddd5;border-radius:8px;padding:10px;margin:8px 0;resize:vertical}

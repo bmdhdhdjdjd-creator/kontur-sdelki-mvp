@@ -1,0 +1,56 @@
+import {test,expect} from '@playwright/test';
+async function login(page,name='reviewer'){
+  await page.getByLabel('Логин',{exact:true}).fill(name);
+  await page.getByLabel('Пароль',{exact:true}).fill('test-password-long-123');
+  await page.getByRole('button',{name:'Войти',exact:true}).click();
+  await expect(page.locator('#cabinet')).toBeVisible();
+}
+async function create(page,title){
+  await page.locator('#case-title').fill(title);
+  await page.getByRole('button',{name:'Создать карточку',exact:true}).click();
+  await expect(page.locator('#current-title')).toHaveText(title);
+}
+test('full workflow persists, requires recheck and exports a report',async({page})=>{
+  const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  await page.goto('/');await login(page);await create(page,'Учебная сделка E2E');
+  const selects=page.locator('#workspace-rules select');
+  for(const select of await selects.all())await select.selectOption('ok');
+  await page.getByRole('button',{name:'Сохранить отметки',exact:true}).click();
+  await expect(page.locator('#outcome')).toHaveText('Можно продолжить');
+  await page.locator('#reason').fill('Сведения сопоставлены специалистом на учебном примере');
+  await page.getByRole('button',{name:'Зафиксировать решение',exact:true}).click();
+  await expect(page.locator('#saved-decision')).toContainText('Сведения сопоставлены');
+  await page.reload();await page.locator('#case-list').selectOption({label:'Учебная сделка E2E'});
+  await expect(page.locator('#saved-decision')).toContainText('Сведения сопоставлены');
+  await page.locator('[data-phase="1"]').click();
+  await expect(page.locator('#outcome')).toHaveText('Недостаточно данных');
+  await page.locator('[data-phase="0"]').click();
+  await expect(page.locator('#outcome')).toHaveText('Недостаточно данных');
+  const download=page.waitForEvent('download');await page.locator('#report').click();
+  expect((await download).suggestedFilename()).toBe('kontur-report.json');
+  await page.locator('#document').setInputFiles({name:'example.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nSynthetic\n%%EOF')});
+  await page.getByRole('button',{name:'Загрузить документ',exact:true}).click();
+  await expect(page.locator('#documents')).toContainText('example.pdf');
+  await expect(page.locator('#audit-valid')).toContainText('подтверждена');
+  expect(errors).toEqual([]);
+});
+test('expired session clears previous account card before another login',async({page,context})=>{
+  await page.goto('/');await login(page,'analyst');await create(page,'Частная карточка аналитика');
+  await context.clearCookies();await page.getByRole('button',{name:'Обновить',exact:true}).click();
+  await expect(page.locator('#login-panel')).toBeVisible();await login(page,'other');
+  await expect(page.locator('#case-content')).toBeHidden();
+  await expect(page.locator('#current-title')).toHaveText('');
+});
+test('editing is locked while save is pending',async({page})=>{
+  await page.goto('/');await login(page);await create(page,'Проверка сохранения');
+  await page.locator('#check-authority').selectOption('risk');
+  let release;const hold=new Promise(resolve=>release=resolve);
+  await page.route('**/api/cases/*',async route=>{if(route.request().method()==='PUT')await hold;await route.continue();});
+  await page.getByRole('button',{name:'Сохранить отметки',exact:true}).click();
+  try{await expect(page.locator('#check-authority')).toBeDisabled();}finally{release();}
+  await expect(page.locator('#outcome')).toHaveText('Рекомендуется пауза');
+});
+test('mobile layout fits the viewport',async({page})=>{
+  await page.setViewportSize({width:390,height:844});await page.goto('/');await login(page);await create(page,'Мобильная карточка');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
