@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /healthz
+Sitemap: https://kontur-cabinet-production.up.railway.app/sitemap.xml

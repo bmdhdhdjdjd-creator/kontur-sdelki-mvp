@@ -358,8 +358,8 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
                 'audit': {'valid': valid, 'events': len(audit_rows), 'head': previous},
                 'notice': 'Рабочая модель. Отметки внесены вручную; подлинность документов и сведения реестров автоматически не подтверждены.'}
 
-    @app.get('/')
-    def home():
+    @app.get('/cabinet')
+    def cabinet_page():
         return FileResponse(ROOT/'docs/workspace.html')
 
     app.mount('/', StaticFiles(directory=ROOT/'docs', html=True), name='frontend')

@@ -1,9 +1,10 @@
 // Only static, public files can be served offline. Never cache cabinet or API requests.
 const prefix = 'kontur-public-';
-const version = prefix + '1';
+const version = prefix + '2';
 const urls = new Set([
   './', './index.html', './news.html', './style.css?v=6', './refresh.css?v=3',
-  './lower.css?v=2', './news.css?v=2', './app.js', './engine.js', './lower.js?v=2',
+  './lower.css?v=3', './news.css?v=3', './app.js?v=2', './navigation.js', './engine.js', './lower.js?v=2',
+  './photo-2454687.jpg', './photo-8815849.jpg', './photo-8036579.jpg',
   './rules.json', './transaction-hero.webp', './app.webmanifest', './icon.svg',
   './icon-180.png', './icon-192.png', './icon-512.png'
 ].map(path => new URL(path, self.registration.scope).href));

@@ -3,7 +3,7 @@
   "short_name": "Контур сделки",
   "description": "Предварительная проверка сделки с квартирой",
   "lang": "ru",
-  "id": "/kontur-sdelki-mvp/",
+  "id": "/",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

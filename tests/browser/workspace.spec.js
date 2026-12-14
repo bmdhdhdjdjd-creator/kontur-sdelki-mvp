@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('mobile registration verifies code and permits subsequent login',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/#register');
+  await page.goto('/');await page.locator('.signup').click();
   await page.locator('#email').fill('new@example.org');
   await page.locator('#register-form button').click();
   await page.locator('#new-password').fill('synthetic-password-123');
@@ -31,7 +31,7 @@ async function create(page,title){
 }
 test('full workflow persists, requires recheck and exports a report',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  await page.goto('/');await login(page);await create(page,'Учебная сделка E2E');
+  await page.goto('/');await page.locator('.cabinet-link').click();await login(page);await create(page,'Учебная сделка E2E');
   const selects=page.locator('#workspace-rules select');
   for(const select of await selects.all())await select.selectOption('ok');
   await page.getByRole('button',{name:'Сохранить отметки',exact:true}).click();
@@ -54,14 +54,14 @@ test('full workflow persists, requires recheck and exports a report',async({page
   expect(errors).toEqual([]);
 });
 test('expired session clears previous account card before another login',async({page,context})=>{
-  await page.goto('/');await login(page,'analyst');await create(page,'Частная карточка аналитика');
+  await page.goto('/');await page.locator('.cabinet-link').click();await login(page,'analyst');await create(page,'Частная карточка аналитика');
   await context.clearCookies();await page.getByRole('button',{name:'Обновить',exact:true}).click();
   await expect(page.locator('#login-panel')).toBeVisible();await login(page,'other');
   await expect(page.locator('#case-content')).toBeHidden();
   await expect(page.locator('#current-title')).toHaveText('');
 });
 test('editing is locked while save is pending',async({page})=>{
-  await page.goto('/');await login(page);await create(page,'Проверка сохранения');
+  await page.goto('/');await page.locator('.cabinet-link').click();await login(page);await create(page,'Проверка сохранения');
   await page.locator('#check-authority').selectOption('risk');
   let release;const hold=new Promise(resolve=>release=resolve);
   await page.route('**/api/cases/*',async route=>{if(route.request().method()==='PUT')await hold;await route.continue();});
@@ -70,6 +70,27 @@ test('editing is locked while save is pending',async({page})=>{
   await expect(page.locator('#outcome')).toHaveText('Рекомендуется пауза');
 });
 test('mobile layout fits the viewport',async({page})=>{
-  await page.setViewportSize({width:390,height:844});await page.goto('/');await login(page);await create(page,'Мобильная карточка');
+  await page.setViewportSize({width:390,height:844});await page.goto('/');await page.locator('.cabinet-link').click();await login(page);await create(page,'Мобильная карточка');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+
+test('mobile taps open both forms and reset persists without a dialog',async({browser,baseURL})=>{
+  const page=await browser.newPage({baseURL,hasTouch:true,isMobile:true,viewport:{width:360,height:800}});
+  try {
+    await page.goto('/');
+    await page.selectOption('#scenario','typical');
+    await page.tap('#load');
+    const dialogs=[];
+    page.on('dialog',async dialog=>{dialogs.push(dialog.message());await dialog.dismiss();});
+    await page.tap('#clear');
+    expect(dialogs).toEqual([]);
+    await page.reload();
+    await expect(page.locator('#rules select').first()).toHaveValue('unknown');
+    for(const [link,form] of [['.signup','#register-form'],['.cabinet-link','#login-form']]){
+      await page.tap(link);
+      await expect(page.locator(form+' button')).toBeEnabled();
+      await expect(page.locator(form)).toBeVisible();
+      await page.tap('.back-home');
+    }
+  } finally {await page.close();}
 });

@@ -171,7 +171,6 @@ $('#load').onclick = () => {
   loadScenario($('#scenario').value);
 };
 $('#clear').onclick = () => {
-  if (state.journal.length && !window.confirm('Удалить локальные отметки, решения и журнал?')) return;
   $('#scenario').value = 'blank';
   loadScenario('blank');
 };

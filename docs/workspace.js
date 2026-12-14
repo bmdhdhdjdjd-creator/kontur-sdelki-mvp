@@ -1,4 +1,4 @@
-if (location.hostname.endsWith('.github.io')) location.replace('https://kontur-cabinet-production.up.railway.app/');
+if (location.pathname.startsWith('/kontur-sdelki-mvp/')) location.replace('https://kontur-cabinet-production.up.railway.app/cabinet' + location.hash);
 const $ = s => document.querySelector(s);
 const names = {continue:'Можно продолжить', review:'Нужна проверка', pause:'Рекомендуется пауза', incomplete:'Недостаточно данных'};
 const values = {unknown:'Не проверено',ok:'Подтверждено вручную',risk:'Есть сигнал',na:'Не применимо'};
@@ -26,7 +26,16 @@ async function api(path, options={}) {
   const headers={...options.headers};
   if(me)headers['X-CSRF-Token']=me.csrf;
   if(options.body && !(options.body instanceof FormData)){headers['Content-Type']='application/json';options.body=JSON.stringify(options.body);}
-  const r=await fetch('/api'+path,{...options,headers});
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(), path.startsWith('/cases') ? 60000 : 15000);
+  let r;
+  try {
+    r=await fetch('/api'+path,{...options,headers,signal:controller.signal});
+  } catch {
+    throw new Error('Нет ответа от сервера. Проверьте подключение и повторите попытку.');
+  } finally {
+    clearTimeout(timer);
+  }
   if(!r.ok){
     if(r.status===401){me=null;clearPrivateState();$('#cabinet').hidden=true;$('#login-panel').hidden=false;$('#logout').hidden=true;}
     const body=await r.json().catch(()=>({}));
@@ -41,6 +50,8 @@ async function listCases(selected=current?.id){
   $('#case-list').value=selected??'';
 }
 async function enter(){
+  message('');
+  $('#retry').hidden=true;
   clearPrivateState();
   const catalog=await api('/rules');groups=catalog.groups;$('#version').textContent='Правила · '+catalog.version.slice(0,12);
   $('#identity').textContent=(me.username.startsWith('mail:')?'Мой кабинет':me.username)+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
@@ -90,8 +101,8 @@ async function extras(){
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 function ensureSaved(){if(Object.keys(pending).length)throw new Error('Сначала сохраните изменённые отметки.');}
-$('#login-form').onsubmit=run(async()=>{me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
-$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();history.replaceState(null,'','/');location.reload();});
+$('#login-form').onsubmit=run(async()=>{message('Входим…');me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
+$('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();history.replaceState(null,'','/cabinet');location.reload();});
 $('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await listCases(c.id);await openCase(c.id);});
 $('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
 $('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;await listCases();if(current)await openCase(current.id);});
@@ -131,6 +142,7 @@ $('#signin').onclick=()=>mode('login');
 $('#signup').onclick=$('#change').onclick=()=>mode('register');
 let timer;
 $('#register-form').onsubmit=$('#resend').onclick=run(async()=>{
+  message('Отправляем код…');
   const email=$('#email').value.trim();
   await api('/register/send',{method:'POST',body:{email}});
   mode('verify');
@@ -146,17 +158,23 @@ $('#register-form').onsubmit=$('#resend').onclick=run(async()=>{
 });
 $('#verify-form').onsubmit=run(async()=>{
   const email=$('#email').value.trim(),password=$('#new-password').value;
+  message('Проверяем код…');
   await api('/register/confirm',{method:'POST',body:{email,password,code:$('#otp').value}});
   mode('login');$('#username').value=email;
   me=await api('/login',{method:'POST',body:{username:email,password}});
   await enter();
 });
 mode('login');
+message('Открываем кабинет…');
 $('#login-panel').inert=true;
 try{
   const features=await api('/features');
   $('#tabs').hidden=!features.registration;
   if(features.registration&&location.hash==='#register')mode('register');
   me=await api('/me');await enter();
-}catch(e){if(e.message!=='Войдите в кабинет.')message(e.message);}
+}catch(e){
+  const guest=e.message==='Войдите в кабинет.';
+  message(guest ? '' : e.message);
+  $('#retry').hidden=guest;
+}
 finally{$('#login-panel').inert=false;}

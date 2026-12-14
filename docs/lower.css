@@ -26,12 +26,7 @@
 .headlines { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 30px; }
 .headlines a { text-decoration: none; font-size: 14px; color: #59667c; }
 .headlines time { color: #916419; }
-.headlines svg {
-  width: 100%; display: block; margin-bottom: 17px; background: #dfe8f3;
-  stroke: #213a5b; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; fill: none;
-}
-.headlines a:nth-child(2) svg { background: #f2eadb; }
-.headlines a:nth-child(3) svg { background: #dae8ea; }
+.headlines img { display: block; width: 100%; height: auto; aspect-ratio: 2.15; object-fit: cover; border-radius: 10px; margin-bottom: 16px; }
 .headlines h3 { margin: 9px 0 0; font-size: 19px; color: #192b4d; }
 .headlines a:hover h3, .site-bottom nav > :hover { text-decoration: underline; text-underline-offset: 4px; }
 .site-bottom { display: block; background: #12203b; color: #cbd5e6; font-size: 16px; padding: 44px 0 66px; }

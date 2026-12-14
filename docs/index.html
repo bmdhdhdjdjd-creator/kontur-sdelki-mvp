@@ -10,19 +10,23 @@
 <link rel="manifest" href="./app.webmanifest">
 <link rel="apple-touch-icon" href="./icon-180.png">
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
+<link rel="canonical" href="https://kontur-cabinet-production.up.railway.app/">
+<meta name="description" content="Проверка квартиры перед покупкой в Москве. Сверьте документы продавца, условия договора и расчётов по этапам сделки.">
+<meta property="og:image" content="https://kontur-cabinet-production.up.railway.app/photo-2454687.jpg">
+<script src="./navigation.js"></script>
 <title>Контур сделки — предварительная проверка</title>
 <link rel="stylesheet" href="./style.css?v=6">
-<script type="module" src="./app.js"></script>
+<script type="module" src="./app.js?v=2"></script>
 <link rel="stylesheet" href="./refresh.css?v=3">
-<link rel="stylesheet" href="./lower.css?v=2"></head>
+<link rel="stylesheet" href="./lower.css?v=3"></head>
 <body>
 <div class="hero">
   <header class="wrap top-in">
     <a class="brand" href="./"><img class="brand-icon" src="./icon.svg" width="38" height="38" alt="">Контур сделки</a>
     <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал</a></nav>
     <div class="account-actions">
-      <a class="cabinet-link" href="https://kontur-cabinet-production.up.railway.app/">Войти в кабинет</a>
-      <a class="signup" href="https://kontur-cabinet-production.up.railway.app/#register">Создать аккаунт</a>
+      <a class="cabinet-link" href="./cabinet">Войти в кабинет</a>
+      <a class="signup" href="./cabinet#register">Создать аккаунт</a>
     </div>
   </header>
   <div class="wrap intro">
@@ -106,28 +110,17 @@
     <h2 id="news-title"><a href="./news.html">Новости <span>Все новости →</span></a></h2>
     <div class="headlines">
       <a href="./news.html#sale">
-        <svg viewBox="0 0 400 140" aria-hidden="true">
-          <path d="M0 120h400M90 120V49h64M246 66h64v54M149 120V20h91v100M170 120V95h22v25"/>
-          <path d="M108 69h22m-22 22h22m40-48h12m22 0h12m-46 24h12m22 0h12"/>
-          <g transform="rotate(-12 260 85)"><rect x="222" y="58" width="85" height="55" rx="8" fill="#f9e4ae"/><path d="M253 99l23-26"/><circle cx="254" cy="77" r="4"/><circle cx="275" cy="95" r="4"/></g>
-        </svg>
+        <img src="./photo-2454687.jpg" alt="Фасад многоквартирного дома" width="840" height="430" loading="lazy">
         <time datetime="2026-12-04">04.12.2026</time> · ТАСС
         <h3>Срочная продажа со скидкой. Как мошенники торопят покупателей квартир</h3>
       </a>
       <a href="./news.html#region">
-        <svg viewBox="0 0 400 140" aria-hidden="true">
-          <path d="M70 120h260M136 120V35h86l26 26v59" fill="#fff"/><path d="M222 35v26h26m-90 2h40m-40 18h62m-62 18h24"/>
-          <g transform="rotate(32 250 75)"><rect x="214" y="48" width="72" height="42" rx="6" fill="#f9e4ae"/><path d="M227 48v42m46-42v42m-23 0v35"/></g>
-        </svg>
+        <img src="./photo-8815849.jpg" alt="Подписание документов" width="840" height="430" loading="lazy">
         <time datetime="2026-11-24">24.11.2026</time> · Коммерсантъ
         <h3>В Ленобласти дело о мошенничестве с квартирами на 17,7 млн рублей передали в суд</h3>
       </a>
       <a href="./news.html#rent">
-        <svg viewBox="0 0 400 140" aria-hidden="true">
-          <path d="M60 120h280"/><rect x="105" y="24" width="157" height="96" rx="8" fill="#fff"/>
-          <path d="M105 45h157m-141-10h2m10 0h2m10 0h2m-18 46 29-22 29 22m-50-5v27h42V76m22-10h37m-37 15h21"/>
-          <circle cx="245" cy="82" r="27" fill="#f9e4ae"/><path d="M265 101l26 25m-46-57v15m0 10v1"/>
-        </svg>
+        <img src="./photo-8036579.jpg" alt="Ключи от квартиры" width="840" height="430" loading="lazy">
         <time datetime="2026-11-13">13.11.2026</time> · РБК Недвижимость
         <h3>Как распознать фальшивое объявление об аренде квартиры</h3>
       </a>
