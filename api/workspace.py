@@ -87,7 +87,7 @@ def append_event(conn, row, user, action, detail):
     conn.execute(insert(events).values(id=str(uuid4()), case_id=row['id'], sequence=last['sequence']+1 if last else 1,
         payload=payload, previous=previous, digest=digest(previous+payload)))
 
-def create_app(database_url, storage, encryption_key, secure=True):
+def create_app(database_url, storage, encryption_key, secure=True, public_origin=None):
     app = FastAPI(title='Контур сделки — рабочая модель', version='0.2.0', docs_url=None, redoc_url=None, openapi_url=None)
     engine = connect(database_url)
     vault = Path(storage).resolve()
@@ -100,7 +100,7 @@ def create_app(database_url, storage, encryption_key, secure=True):
     async def security_headers(request, call_next):
         if request.method not in ('GET', 'HEAD', 'OPTIONS'):
             origin = request.headers.get('origin')
-            if origin and origin != str(request.base_url).rstrip('/'):
+            if origin and origin != (public_origin or str(request.base_url).rstrip('/')):
                 return Response('Недопустимый источник запроса', status_code=403)
             if request.headers.get('sec-fetch-site') == 'cross-site':
                 return Response('Недопустимый источник запроса', status_code=403)

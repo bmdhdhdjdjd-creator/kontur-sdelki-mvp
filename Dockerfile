@@ -7,4 +7,4 @@ COPY docs docs
 USER kontur
 EXPOSE 8001
 HEALTHCHECK --interval=30s --timeout=5s CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/healthz')"
-CMD ["python", "-m", "uvicorn", "api.deploy:app", "--host", "0.0.0.0", "--port", "8001", "--no-access-log"]
+CMD ["sh", "-c", "exec python -m uvicorn ${KONTUR_APP:-api.deploy:app} --host 0.0.0.0 --port 8001 --no-access-log"]
