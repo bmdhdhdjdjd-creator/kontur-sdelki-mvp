@@ -1,5 +1,4 @@
 :root{background:#f3f6fa;color:#182e45}
-.signup{display:inline-block;color:white;font-weight:600;margin:14px 18px;text-underline-offset:5px}
 .panel,.stage-bar button,.rule select,select{border-radius:14px}
 .panel{border:1px solid #dce5ee;box-shadow:0 4px 18px #12385906}
 .stage-bar button{background:#fff;color:#35516a;border:1px solid #d5e0e9}
@@ -9,7 +8,6 @@
 .stage-bar button[aria-pressed=true]:hover{background:#103e61;color:white}
 .stage-bar button svg{stroke:currentColor}
 .stage-bar button span{color:inherit}
-.hero .signup{display:inline-flex;align-items:center;min-height:44px}
 .workspace-wrap .login p{overflow-wrap:anywhere}
 .workspace-header{padding:18px 5%;justify-content:space-between}
 .workspace-header .back-home{display:inline-flex;align-items:center;min-height:44px;color:#14537c;text-decoration:none;font-weight:600;font-size:15px;white-space:nowrap}
@@ -40,5 +38,5 @@ summary{cursor:pointer;font-weight:600}
 #report{margin-top:10px;width:100%}
 .workspace-wrap .side{min-width:0}
 .workspace-wrap .panel-head{gap:14px}
-@media(max-width:650px){.signup{margin-left:0}.workspace-wrap .panel{padding:16px}.workspace-wrap .checks{padding:0}.workspace-wrap .stage-bar button{font-size:12px}.workspace-wrap .grid>*{min-width:0}.workspace-wrap .login{padding:24px}.workspace-header span{display:none}}
+@media(max-width:650px){.workspace-wrap .panel{padding:16px}.workspace-wrap .checks{padding:0}.workspace-wrap .stage-bar button{font-size:12px}.workspace-wrap .grid>*{min-width:0}.workspace-wrap .login{padding:24px}.workspace-header span{display:none}}
 .login[inert]{visibility:hidden}

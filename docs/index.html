@@ -5,21 +5,24 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>Контур сделки — предварительная проверка</title>
-<link rel="stylesheet" href="./style.css?v=4">
+<link rel="stylesheet" href="./style.css?v=5">
 <script type="module" src="./app.js"></script>
-<link rel="stylesheet" href="./refresh.css">
+<link rel="stylesheet" href="./refresh.css?v=2">
 <link rel="stylesheet" href="./lower.css?v=2"></head>
 <body>
 <div class="hero">
   <header class="wrap top-in">
     <a class="brand" href="./"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M3 20V8l9-5 9 5v12H3Z M8 13l3 3 5-6"/></svg></span>Контур сделки</a>
     <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал</a></nav>
-    <a class="cabinet-link" href="https://kontur-cabinet-production.up.railway.app/">Войти в кабинет</a>
+    <div class="account-actions">
+      <a class="cabinet-link" href="https://kontur-cabinet-production.up.railway.app/">Войти в кабинет</a>
+      <a class="signup" href="https://kontur-cabinet-production.up.railway.app/#register">Создать аккаунт</a>
+    </div>
   </header>
   <div class="wrap intro">
     <h1>Проверка сделки<br>с квартирой</h1>
     <p class="intro-copy">Сверьте документы и условия расчёта до подписания договора.</p>
-    <a class="primary hero-action" href="#assessment">Попробовать демо</a> <a class="signup" href="https://kontur-cabinet-production.up.railway.app/#register">Создать аккаунт →</a>
+    <a class="primary hero-action" href="#assessment">Попробовать демо</a>
   </div>
 </div>
 <main class="wrap">
@@ -46,6 +49,12 @@
       <div class="panel-head"><div><h2 id="checks-title">Проверки</h2><p id="stage-help"></p></div><span class="count" id="total-count"></span></div>
       <div class="categories" id="groups" role="group" aria-label="Раздел проверки"></div>
       <div id="rules"></div>
+      <div class="reset-row">
+        <button id="clear" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v6h6M3 10a9 9 0 1 1 2 8"/></svg>
+          Сбросить карточку
+        </button>
+      </div>
     </section>
     <aside class="side">
       <section class="panel result" id="result" aria-labelledby="result-title">
@@ -68,7 +77,7 @@
     </aside>
   </div>
   <details class="panel journal" id="journal"><summary>Журнал действий <span id="journal-count"></span></summary><ol id="journal-list"></ol></details>
-  <footer><span>Учебные данные хранятся в этом браузере. Используйте только вымышленные сведения.</span><a href="https://github.com/bmdhdhdjdjd-creator/kontur-sdelki-mvp" rel="noopener noreferrer">Исходный код</a><button id="clear" type="button">Сбросить карточку</button></footer>
+  <p class="demo-note">Учебные данные хранятся в этом браузере. Используйте только вымышленные сведения.</p>
 </main>
 <section class="fraud" id="fraud" aria-labelledby="fraud-title">
   <div class="lower-wrap">
@@ -141,12 +150,14 @@
 </dialog>
 <dialog id="contacts" aria-labelledby="contacts-title">
   <h2 id="contacts-title">Контакты</h2>
+  <p class="draft-note">Раздел в разработке. Список контактов ещё будет уточняться.</p>
   <p>О технических ошибках можно сообщить <a href="https://github.com/bmdhdhdjdjd-creator/kontur-sdelki-mvp/issues" target="_blank" rel="noreferrer">на GitHub проекта ↗</a>. Обсуждения публичные. Не публикуйте личные данные и документы.</p>
   <p>Сообщения о мошенничестве направляйте через <a href="https://мвд.рф/" target="_blank" rel="noreferrer">сайт МВД России ↗</a>.</p>
   <button>Закрыть</button>
 </dialog>
 <dialog id="privacy" aria-labelledby="privacy-title">
   <h2 id="privacy-title">Политика конфиденциальности</h2>
+  <p class="draft-note">Раздел в разработке. Текст политики предварительный и требует доработки.</p>
   <p>Демоверсия хранит учебную карточку и журнал в браузере. Чтобы очистить их, нажмите «Сбросить карточку» под журналом. Используйте только вымышленные данные.</p>
   <p>Черновик обращения создаётся на устройстве. Сайт не передаёт содержимое формы на сервер. Скачанный файл остаётся на устройстве, пока вы его не удалите.</p>
   <p>У личного кабинета отдельное хранилище на сервере. При регистрации адрес электронной почты используется для отправки кода подтверждения. При переходе на внешние сайты действуют их правила обработки данных.</p>
