@@ -18,6 +18,7 @@ from sqlalchemy import delete, insert, select, update, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from starlette.concurrency import run_in_threadpool
+from . import generation
 from .support import install_support
 from .expert import analyze, analysis_path, conclude
 from .main import GROUPS, RULES, Screening, evaluate
@@ -375,9 +376,25 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         for index, event in enumerate(audit_rows, 1):
             valid = valid and event['sequence'] == index and event['previous'] == previous and event['digest'] == digest(previous+event['payload'])
             previous = event['digest']
-        return {**row, 'generated_at': now(), 'expert': conclude(row, docs, vault, cipher), 'sources': SOURCES, 'documents': docs,
+        expert=conclude(row, docs, vault, cipher)
+        return {**row, 'generated_at': now(), 'expert': expert, 'sources': SOURCES,
+                'generation_available':generation.available(), 'draft':generation.draft(row,expert,vault,cipher), 'documents': docs,
                 'audit': {'valid': valid, 'events': len(audit_rows), 'head': previous},
                 'notice': 'Рабочая модель. Отметки внесены вручную; подлинность документов и сведения реестров автоматически не подтверждены.'}
+
+    @app.post('/api/cases/{case_id}/draft')
+    def generate_draft(case_id:str, revision:int, user=Depends(authenticated)):
+        with engine.connect() as conn:
+            row=present(get_case(conn,case_id,user))
+            docs=conn.execute(select(documents).where(documents.c.case_id==case_id)).mappings().all()
+        if revision!=row['revision']:
+            raise HTTPException(409,'Обновите карточку.')
+        info=conclude(row,docs,vault,cipher)
+        result=generation.draft(row,info,vault,cipher,user['id'])
+        with engine.connect() as conn:
+            if get_case(conn,case_id,user)['revision']!=revision:
+                raise HTTPException(409,'Карточка изменилась. Обновите её перед генерацией.')
+        return result
 
     @app.get('/cabinet')
     def cabinet_page():

@@ -10,3 +10,8 @@
 #expert summary{cursor:pointer;font-weight:600}
 #expert details p{margin:10px 0}
 #expert details p+p{border-top:1px solid #d9e4ee;padding-top:10px}
+#generation{margin-top:16px;border-top:1px solid #bdcfde;padding-top:14px}
+#generation #generate{width:100%;white-space:normal;background:#164d71;color:white;padding:12px 10px;border:0;border-radius:12px;cursor:pointer}
+#generation #generate:hover{background:#10334d}
+#model-draft{overflow-wrap:anywhere;line-height:1.55}
+#model-draft:not(:empty){margin-top:12px}

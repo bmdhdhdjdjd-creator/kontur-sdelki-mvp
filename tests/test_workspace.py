@@ -227,3 +227,28 @@ def test_extract_document_routing():
     assert info['fields'][2]['value']=='45.5'
     assert 'расчёты' in route({'recipient','transfer'})
     assert recognize(b'%PDF-broken')['pages']==0
+
+
+def test_local_draft_revision_privacy_and_access(env, monkeypatch):
+    from api import generation
+    monkeypatch.setattr(generation,'RECENT',{})
+    monkeypatch.setattr(generation,'available',lambda:True)
+    prompts=[]
+    def fake(issues):
+        prompts.append(generation.prompt_for(issues))
+        return 'SYNTHETIC PRIVATE DRAFT'
+    monkeypatch.setattr(generation,'infer',fake)
+    c=login(env,'analyst')
+    row=c.post('/api/cases',json={'title':'UNTRUSTED TITLE'}).json()
+    url='/api/cases/'+row['id']
+    rev=row['revision']
+    endpoint=url+'/draft?revision='+str(rev)
+    assert login(env,'other').post(endpoint).status_code==404
+    assert c.post(endpoint).status_code==200
+    assert c.post(endpoint).status_code==200
+    assert len(prompts)==1 and 'UNTRUSTED' not in prompts[0]
+    assert c.get(url+'/report').json()['draft']['text']=='SYNTHETIC PRIVATE DRAFT'
+    assert b'SYNTHETIC PRIVATE DRAFT' not in (Path(env.state.storage)/(row['id']+'.draft')).read_bytes()
+    assert c.put(url,json={'revision':rev,'stage':0,'answers':{'title':'risk'}}).status_code==200
+    assert c.post(endpoint).status_code==409
+    assert c.get(url+'/report').json()['draft'] is None

@@ -8,7 +8,7 @@ let me, groups=[], current, pending={};
 let busy=false;
 function clearPrivateState(){
   current=null;pending={};$('#deals').replaceChildren();$('#deal-count').textContent='';$('#case-content').hidden=true;
-  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid','advisor','expert'])$('#'+id).replaceChildren();
+  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid','advisor','expert','model-draft'])$('#'+id).replaceChildren();
   $('#reason').value='';$('#document').value='';$('#case-list').replaceChildren(new Option('Выберите карточку',''));
 }
 function lockControls(){
@@ -28,7 +28,7 @@ async function api(path, options={}) {
   if(me)headers['X-CSRF-Token']=me.csrf;
   if(options.body && !(options.body instanceof FormData)){headers['Content-Type']='application/json';options.body=JSON.stringify(options.body);}
   const controller=new AbortController();
-  const timer=setTimeout(()=>controller.abort(), path.startsWith('/cases') ? 60000 : 15000);
+  const timer=setTimeout(()=>controller.abort(), path.includes('/draft?') ? 90000 : path.startsWith('/cases') ? 60000 : 15000);
   let r;
   try {
     r=await fetch('/api'+path,{...options,headers,signal:controller.signal});
@@ -95,7 +95,7 @@ function render(){
       const select=element('select');select.id='check-'+rule.id;
       for(const [value,label]of Object.entries(values)){if(value!=='na'||rule.allow_na)select.add(new Option(label,value));}
       select.value=stale?'unknown':answer?.value??'unknown';
-      select.onchange=()=>{pending[rule.id]=select.value;$('#expert').replaceChildren();$('#advisor').textContent='Сохраните отметки для обновления рекомендации.';$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
+      select.onchange=()=>{pending[rule.id]=select.value;$('#generation').hidden=true;$('#model-draft').replaceChildren();$('#expert').replaceChildren();$('#advisor').textContent='Сохраните отметки для обновления рекомендации.';$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
       article.append(body,select);container.append(article);decorate(select,rule.label);
     }
   }
@@ -126,12 +126,31 @@ function expertView(info){
   }
   box.append(element('small',info.notice));
 }
+function showDraft(draft){
+  const box=$('#model-draft');
+  box.replaceChildren();
+  $('#generate').hidden=Boolean(draft);
+  if(draft)box.append(element('strong',draft.model),element('p',draft.text),element('small',draft.notice));
+}
+$('#generate').onclick=run(async()=>{
+  ensureSaved();
+  const box=$('#model-draft');
+  box.textContent='Модель готовит заключение. Это может занять около минуты.';
+  try{
+    const draft=await api(`/cases/${current.id}/draft?revision=${current.revision}`,{method:'POST'});
+    showDraft(draft);
+  }catch(e){box.textContent=e.message;}
+});
 async function extras(){
+  $('#generation').hidden=true;
+  $('#model-draft').replaceChildren();
   $('#expert').replaceChildren();
   const [report,audit]=await Promise.all([api(`/cases/${current.id}/report`),api(`/cases/${current.id}/audit`),listCases()]);
   if(report.revision!==current.revision)throw new Error('Карточка изменилась. Нажмите «Обновить».');
   const docs=report.documents;
   expertView(report.expert);
+  $('#generation').hidden=!report.generation_available&&!report.draft;
+  showDraft(report.draft);
   $('#documents').replaceChildren();
   for(const doc of docs){const li=element('li'),b=element('button',`${doc.name} · ${Math.ceil(doc.size/1024)} КБ`);b.onclick=run(async()=>{const r=await fetch(`/api/cases/${current.id}/documents/${doc.id}`);if(!r.ok)throw new Error('Не удалось скачать документ. Обновите вход и повторите.');download(await r.blob(),doc.name);await openCase(current.id);});li.append(b);$('#documents').append(li);}
   $('#audit-valid').textContent=audit.valid?'Целостность цепочки событий подтверждена.':'Нарушена целостность журнала — требуется расследование.';
@@ -165,6 +184,7 @@ $('#report-text').onclick=run(async()=>{
     'Подтверждено: '+report.assessment.checked+' из '+report.assessment.total,'Версия правил: '+report.assessment.rules_version,
     '',report.notice,'','РЕШЕНИЕ СПЕЦИАЛИСТА',report.decision?`${names[report.decision.value]} · ${report.decision.actor} · ${date(report.decision.date)}\n${report.decision.reason}`:'Не зафиксировано',
     ''];
+  if(report.draft)lines.push('ЗАКЛЮЧЕНИЕ ИИ · '+report.draft.model,report.draft.text,report.draft.notice);
   lines.push('','РАЗБОР СДЕЛКИ',report.expert.headline,report.expert.summary);
   for(const [key,label] of Object.entries(sections))if(report.expert[key].length)lines.push('',label,...report.expert[key]);
   lines.push(report.expert.notice);

@@ -151,11 +151,14 @@ def route(features):
 
 def conclude(case,docs,vault,cipher):
     facts,alerts,actions,inventory = {},[],[],[]
+    observations=[]
+    unreadable=False
     numbered=set()
     seen=set()
     features={s['id'] for s in case['assessment']['signals']}
     for doc in sorted(docs,key=lambda d:(d['created_at'],d['id'])):
         info=cached(vault,cipher,doc)
+        unreadable |= not info['pages']
         name=doc['name']
         if doc['digest'] in seen:
             inventory.append(f'{name} · повторная копия, исключена из сверки')
@@ -177,16 +180,33 @@ def conclude(case,docs,vault,cipher):
         alerts.extend(f'{name} · {w}' for w in info['warnings'])
     evidence=[]
     findings=[]
+    differences=[]
     for label,values in facts.items():
         for value,refs in values.items():
             evidence.append(f"{label} — {value} · {', '.join(sorted(refs))}")
         if len(values)==1 and len(next(iter(values.values())))>1:
             findings.append(f'{label} · повторяется одно значение. Сверьте его с оригиналами.')
         if len(values)>1:
+            differences.append(label.split(',')[0].lower())
             features.add('conflict' if label.startswith('Цена') else 'mismatch')
             alerts.insert(0,f'{label} · значения расходятся. Уточните, относятся ли они к одной квартире, и сверьте оригиналы.')
         if label=='Кадастровый номер' and any(not v.startswith('77:') for v in values):
+            observations.append('Уточните регион объекта по номеру.')
             alerts.append('Номер вне префикса 77. Уточните регион объекта.')
+    if differences:
+        observations.insert(0,'В документах не совпадают следующие сведения — '+', '.join(differences)+'. Сначала сверьте оригиналы. Возможно, при распознавании текста возникла ошибка.')
+    if 'mention' in features:
+        observations.append('В тексте упомянуто возможное ограничение. Уточните контекст и наличие актуальных обременений по выписке ЕГРН.')
+    if 'proxy' in features:
+        observations.append('Возможно участие представителя. Сверьте срок и объём полномочий с оригиналом доверенности.')
+    if 'transfer' in features:
+        observations.append('Упомянута оплата третьему лицу. Уточните основание и получателя.')
+    if not docs:
+        observations.append('Запросите выписку ЕГРН и проект договора для сверки.')
+    elif len(numbered)<2:
+        observations.append('Для проверки номера квартиры не хватает двух независимых документов с читаемыми реквизитами.')
+    if unreadable:
+        observations.append('Есть непрочитанный документ. Запросите более чёткую копию.')
     a=case['assessment']
     if not docs:
         actions.append('Добавьте учебную выписку ЕГРН и проект договора для сверки объекта.')
@@ -207,6 +227,6 @@ def conclude(case,docs,vault,cipher):
                 'Недостаточно сведений' if a['missing'] or len(numbered)<2 else 'Передать на итоговую сверку')
     if a['outcome']=='pause':
         headline='Рекомендуется пауза'
-    return dict(headline=headline,summary=f"Документов — {len(docs)}. Ручных проверок — {a['checked']} из {a['total']}. Сигналов по отметкам — {len(a['signals'])}.",
+    return dict(observations=observations,headline=headline,summary=f"Документов — {len(docs)}. Ручных проверок — {a['checked']} из {a['total']}. Сигналов по отметкам — {len(a['signals'])}.",
                 inventory=inventory,evidence=findings+evidence,alerts=alerts,actions=actions,
                 notice='Модель по сходству текста предполагает тип документа. Сверка реквизитов выполняется по правилам. Возможны ошибки OCR. Подлинность и сведения реестров не проверены. Решение принимает специалист.')
