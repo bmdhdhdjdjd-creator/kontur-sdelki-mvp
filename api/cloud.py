@@ -3,10 +3,10 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from cryptography.fernet import Fernet
+from .vault import volume
 from sqlalchemy import insert, select
 from starlette.middleware.trustedhost import TrustedHostMiddleware
-from .storage import users
+from .storage import users, metadata
 from .workspace import create_app
 
 root = Path('/data')
@@ -18,14 +18,10 @@ if os.getuid() == 0:
     os.setgid(10001)
     os.setuid(10001)
 os.umask(0o077)
-key = root/'document.key'
-if not key.exists():
-    if (root/'model.sqlite').exists():
-        raise RuntimeError('Restore the document key from backup')
-    with key.open('xb') as stream:
-        stream.write(Fernet.generate_key())
+engine, document_key = volume(root, os.environ['KONTUR_STORAGE_MASTER'])
+metadata.create_all(engine)
 domain = os.environ['KONTUR_DOMAIN']
-app = create_app('sqlite:////data/model.sqlite', root/'documents', key.read_bytes(),
+app = create_app(None, root/'documents', document_key, engine=engine,
                  secure=True, public_origin='https://' + domain)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=[domain, 'healthcheck.railway.app', '127.0.0.1'])
 with app.state.engine.begin() as conn:

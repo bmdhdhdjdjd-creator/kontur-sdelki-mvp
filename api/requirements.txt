@@ -4,3 +4,4 @@ psycopg[binary]>=3.2,<4
 sqlalchemy>=2.0,<3
 cryptography>=46,<52
 python-multipart>=0.0.22,<1
+sqlcipher3-binary==0.6.0; sys_platform == "linux" and platform_machine == "x86_64"

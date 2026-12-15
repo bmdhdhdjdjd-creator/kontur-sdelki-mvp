@@ -91,9 +91,10 @@ def append_event(conn, row, user, action, detail):
     conn.execute(insert(events).values(id=str(uuid4()), case_id=row['id'], sequence=last['sequence']+1 if last else 1,
         payload=payload, previous=previous, digest=digest(previous+payload)))
 
-def create_app(database_url, storage, encryption_key, secure=True, public_origin=None):
+def create_app(database_url, storage, encryption_key, secure=True, public_origin=None, *, engine=None):
     app = FastAPI(title='Контур сделки — рабочая модель', version='0.2.0', docs_url=None, redoc_url=None, openapi_url=None)
-    engine = connect(database_url)
+    if engine is None:
+        engine = connect(database_url)
     vault = Path(storage).resolve()
     vault.mkdir(parents=True, exist_ok=True)
     cipher = Fernet(encryption_key)
