@@ -64,13 +64,39 @@ export function decorate(select, label) {
   };
 }
 
-export function entry(title, time, phase, progress, result) {
+export function entry(title, result) {
   const row=document.createElement('div');
   row.className='deal-row';
-  for(const text of [title,time,phase,progress,result]){
+  for(const text of [title,result]){
     const field=document.createElement('span');
     field.textContent=text;
     row.append(field);
   }
   return row;
+}
+
+export function confirmChange(title, description, action){
+  return new Promise(resolve=>{
+    const modal=document.createElement('dialog');
+    modal.className='confirm-change';
+    modal.setAttribute('aria-labelledby','confirm-heading');
+    const heading=document.createElement('h2');
+    heading.id='confirm-heading';
+    heading.textContent=title;
+    const text=document.createElement('p');
+    text.textContent=description;
+    const buttons=document.createElement('div');
+    const cancel=document.createElement('button');
+    const accept=document.createElement('button');
+    cancel.autofocus=true;
+    cancel.textContent='Отмена';
+    accept.textContent=action;
+    cancel.onclick=()=>modal.close();
+    accept.onclick=()=>modal.close('yes');
+    buttons.append(cancel,accept);
+    modal.append(heading,text,buttons);
+    modal.onclose=()=>{modal.remove();resolve(modal.returnValue==='yes');};
+    document.body.append(modal);
+    modal.showModal();
+  });
 }

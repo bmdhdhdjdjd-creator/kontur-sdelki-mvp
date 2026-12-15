@@ -16,9 +16,9 @@
 <script src="./navigation.js"></script>
 <title>Контур сделки — предварительная проверка</title>
 <link rel="stylesheet" href="./style.css?v=6">
-<script type="module" src="./app.js?v=3"></script>
+<script type="module" src="./app.js?v=4"></script>
 <link rel="stylesheet" href="./refresh.css?v=3">
-<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css"></head>
+<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css?v=4"><link rel="stylesheet" href="./access.css"><script src="./access.js"></script></head>
 <body>
 <div class="hero">
   <header class="wrap top-in">
@@ -28,7 +28,7 @@
       <a class="cabinet-link" href="./cabinet">Вход и регистрация</a>
 
     </div>
-  </header>
+  <button type="button" class="vision" aria-pressed="false" title="Версия для слабовидящих" aria-label="Версия для слабовидящих">Аа</button></header>
   <div class="wrap intro">
     <h1>Проверка сделки<br>с квартирой</h1>
     <p class="intro-copy">Сверьте документы и условия расчёта до подписания договора.</p>
@@ -53,6 +53,7 @@
     <div><h2 id="assessment-title">Карточка сделки</h2><p id="deal-title">Демонстрация · КС-001</p></div>
     <div class="scenario"><label for="scenario">Учебный сценарий</label><select id="scenario"><option value="blank">Пустая карточка</option><option value="typical">Типовая продажа</option><option value="representative">Продажа по доверенности</option><option value="payment">Смена получателя денег</option></select><button id="load" type="button">Загрузить пример</button></div>
   </section>
+  <aside id="example-note" class="example-note" hidden></aside>
   <div class="grid">
     <section class="panel checks" aria-labelledby="checks-title">
       <div class="panel-head"><div><h2 id="checks-title">Проверки</h2><p id="stage-help"></p></div><span class="count" id="total-count"></span></div>
@@ -70,7 +71,7 @@
         <p class="eyebrow">ПРЕДВАРИТЕЛЬНОЕ ЗАКЛЮЧЕНИЕ</p>
         <div class="status" id="status" role="status"><span class="status-icon" aria-hidden="true"></span><div><h2 id="result-title">Загрузка…</h2><p id="result-help"></p></div></div>
         <div class="progress-label"><span>Полнота проверки</span><strong id="progress-label"></strong></div><progress id="progress" value="0" max="24" aria-label="Полнота проверки"></progress>
-        <ul class="findings" id="findings"></ul>
+        <ul class="findings" id="findings"></ul><section class="advisor"><b>ИИ-помощник</b><div id="advisor"></div></section>
         <button class="primary" type="button" id="export">Скачать заключение</button>
       </section>
       <section class="panel review">
@@ -164,7 +165,7 @@
   <p class="draft-note">Раздел в разработке. Текст политики предварительный и требует доработки.</p>
   <button>Закрыть</button>
 </dialog>
-<script type="module" src="./lower.js?v=3"></script>
+<script type="module" src="./lower.js?v=4"></script>
 <template id="rule-template"><article class="rule"><div><h3></h3><p class="source"></p><p class="checked-at"></p></div><div><label class="sr"></label><select></select></div></article></template>
 </body>
 </html>

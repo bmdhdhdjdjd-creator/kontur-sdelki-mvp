@@ -1,14 +1,14 @@
-import {decorate,entry} from './controls.js';
+import {showAdvice} from './advisor.js';
+import {decorate,entry,confirmChange} from './controls.js?v=4';
 if (location.pathname.startsWith('/kontur-sdelki-mvp/')) location.replace('https://kontur-cabinet-production.up.railway.app/cabinet' + location.hash);
 const $ = s => document.querySelector(s);
 const names = {continue:'Можно продолжить', review:'Нужна проверка', pause:'Рекомендуется пауза', incomplete:'Недостаточно данных'};
 const values = {unknown:'Не проверено',ok:'Подтверждено вручную',risk:'Есть сигнал',na:'Не применимо'};
-const actions = {case_created:'Создана карточка',checks_updated:'Обновлены проверки',decision:'Решение специалиста',document_uploaded:'Загружен документ',document_downloaded:'Скачан документ'};
 let me, groups=[], current, pending={};
 let busy=false;
 function clearPrivateState(){
   current=null;pending={};$('#deals').replaceChildren();$('#deal-count').textContent='';$('#case-content').hidden=true;
-  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid'])$('#'+id).replaceChildren();
+  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid','advisor'])$('#'+id).replaceChildren();
   $('#reason').value='';$('#document').value='';$('#case-list').replaceChildren(new Option('Выберите карточку',''));
 }
 function lockControls(){
@@ -54,15 +54,13 @@ async function listCases(selected=current?.id){
   deals.replaceChildren();
   if(!list.length)deals.textContent='Создайте первую карточку сделки.';
   for(const card of list){
-    const row=entry(card.title,date(card.updated_at),['До подписания','До регистрации','До расчётов'][card.stage],
-      card.assessment.checked+' из '+card.assessment.total,names[card.decision?.value??card.assessment.outcome]);
-    const open=element('button','Открыть историю');
+    const row=entry(card.title,names[card.decision?.value??card.assessment.outcome]);
+    const open=element('button','Открыть карточку');
     open.onclick=run(async()=>{
       ensureSaved();
       $('#case-list').value=card.id;
       await openCase(card.id);
-      const audit=document.querySelector('.audit');
-      audit.open=true;audit.scrollIntoView();
+      $('#case-content').scrollIntoView();
     });
     row.append(open);deals.append(row);
   }
@@ -73,6 +71,7 @@ async function enter(){
   clearPrivateState();
   const catalog=await api('/rules');groups=catalog.groups;$('#version').textContent='Правила · '+catalog.version.slice(0,12);
   $('#identity').textContent=(/^(mail|tel):/.test(me.username)?'Мой кабинет':me.username)+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
+  $('#push-settings').hidden=!(pushKey && me.username.startsWith('tel:'));
   $('#login-panel').hidden=true;$('#cabinet').hidden=false;$('#logout').hidden=false;
   const sources=await api('/sources');$('#sources').replaceChildren();
   for(const source of sources){const item=element('div',undefined,'source-card');item.append(element('strong',source.name),element('span','Не подключён'),element('p',source.detail));$('#sources').append(item);}
@@ -95,11 +94,12 @@ function render(){
       const select=element('select');select.id='check-'+rule.id;
       for(const [value,label]of Object.entries(values)){if(value!=='na'||rule.allow_na)select.add(new Option(label,value));}
       select.value=stale?'unknown':answer?.value??'unknown';
-      select.onchange=()=>{pending[rule.id]=select.value;$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
+      select.onchange=()=>{pending[rule.id]=select.value;$('#advisor').textContent='Сохраните отметки для обновления рекомендации.';$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
       article.append(body,select);container.append(article);decorate(select,rule.label);
     }
   }
   $('#pending').textContent='Нет несохранённых изменений';
+  showAdvice(current.assessment,groups.flatMap(group=>group.rules));
   $('#outcome').textContent=names[current.assessment.outcome];$('#completeness').textContent=`Подтверждено на этом этапе: ${current.assessment.checked} из ${current.assessment.total}`;
   $('#signals').replaceChildren();for(const rule of current.assessment.signals)$('#signals').append(element('li',rule.action));
   const d=current.decision;$('#saved-decision').textContent=d?`${names[d.value]} · ${d.actor} · ${date(d.date)}. ${d.reason}`:'Решение ещё не зафиксировано.';
@@ -117,27 +117,20 @@ async function extras(){
   const events=$('#audit-events');
   events.replaceChildren();
   for(const event of audit.events.slice().reverse()){
-    const detail=event.detail??{};
-    const actor=event.actor===me.username?'Вы':/^(tel|mail):/.test(event.actor)?'Аналитик':event.actor;
-    const phase=['До подписания','До регистрации','До расчётов'][detail.stage];
-    const parts=[date(event.at),actor,phase,actions[event.action]];
-    if(event.action==='decision')parts.push(names[detail.value],detail.reason);
-    const item=element('li',parts.filter(Boolean).join(' · '));
-    for(const [id,answer] of Object.entries(detail.answers??{})){
-      const label=groups.flatMap(g=>g.rules).find(rule=>rule.id===id)?.label;
-      item.append(element('p',(label??id)+' — '+(values[answer]??answer)));
-    }
-    events.append(item);
+    if(event.action!=='decision')continue;
+    const detail=event.detail;
+    events.append(element('p',names[detail.value]+' · '+detail.reason));
   }
+  if (!events.childElementCount)events.textContent='Решений пока нет.';
   if(busy)lockControls();
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 function ensureSaved(){if(Object.keys(pending).length)throw new Error('Сначала сохраните изменённые отметки.');}
-$('#login-form').onsubmit=run(async()=>{message('Входим…');me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
+$('#login-form').onsubmit=run(async()=>{me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
 $('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();history.replaceState(null,'','/cabinet');location.reload();});
 $('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await openCase(c.id);});
 $('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
-$('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;if(current)await openCase(current.id);else await listCases();});
+$('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!await confirmChange('Обновить карточку?', 'Несохранённые отметки будут потеряны. Загрузить сохранённую версию?', 'Обновить'))return;if(current)await openCase(current.id);else await listCases();});
 $('#save-checks').onclick=run(async()=>{if(!Object.keys(pending).length)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage:current.stage,answers:pending}});pending={};await extras();render();message('Отметки сохранены на сервере.');});
 for(const button of document.querySelectorAll('[data-phase]'))button.onclick=run(async()=>{ensureSaved();const stage=Number(button.dataset.phase);if(stage===current.stage)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage,answers:{}}});render();await extras();});
 $('#decision-form').onsubmit=run(async()=>{ensureSaved();current=await api(`/cases/${current.id}/decision`,{method:'POST',body:{revision:current.revision,value:$('#workspace-decision').value,reason:$('#reason').value}});render();await extras();});
@@ -177,7 +170,7 @@ $('#signin').onclick=()=>mode('login');
 $('#signup').onclick=$('#change').onclick=()=>mode('register');
 let timer;
 $('#register-form').onsubmit=$('#resend').onclick=run(async()=>{
-  message('Отправляем код…');
+
   const email=$('#email').value.trim();
   await api('/register/send',{method:'POST',body:{email}});
   mode('verify');
@@ -193,7 +186,7 @@ $('#register-form').onsubmit=$('#resend').onclick=run(async()=>{
 });
 $('#verify-form').onsubmit=run(async()=>{
   const email=$('#email').value.trim(),password=$('#new-password').value;
-  message('Проверяем код…');
+
   await api('/register/confirm',{method:'POST',body:{email,password,code:$('#otp').value}});
   mode('login');$('#username').value=email;
   me=await api('/login',{method:'POST',body:{username:email,password}});
@@ -205,32 +198,51 @@ const flow=query.get('flow'), verifier=query.get('neon_auth_session_verifier');
 if(location.search)history.replaceState(null,'',location.pathname);
 for(const provider of ['google','apple']){
   $('#'+provider).onclick=run(async()=>{
-    message('Переходим к провайдеру…');
+
     const result=await api('/social/start/'+provider,{method:'POST'});
     location.assign(result.url);
   });
 }
 $('#phone-start').onclick=()=>mode('phone');
 $('#other').onclick=()=>mode('login');
-let phone;
-$('#phone-form').onsubmit=run(async()=>{
+let phone, channel='phone',pushKey;
+$('#enroll-push').onclick=run(async()=>{
+  if(!('PushManager' in window) || !('serviceWorker' in navigator))throw new Error('Установите приложение на телефон и откройте с домашнего экрана.');
+  if(Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')throw new Error('Разрешите уведомления в настройках устройства.');
+  await navigator.serviceWorker.register('./sw.js');
+  const worker=await navigator.serviceWorker.ready;
+  const sub=await worker.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey});
+  await api('/push/device',{method:'POST',body:sub.toJSON()});
+  message('Теперь коды будут приходить на это устройство.');
+});
+$('#revoke-push').onclick=run(async()=>{
+  if(!await confirmChange('Отключить уведомления?', 'Для входа с телефоном снова потребуется SMS.', 'Отключить'))return;
+  await api('/push/device',{method:'DELETE'});
+  message('Уведомления отключены.');
+});
+$('#phone-form').onsubmit=run(async event=>{
   phone=$('#phone').value.replace(/[^+0-9]/g,'');
-  message('Отправляем SMS…');
-  await api('/phone/send',{method:'POST',body:{phone}});
+
+  channel=event.submitter?.value==='push'?'push':'phone';
+  await api('/'+channel+'/send',{method:'POST',body:{phone}});
   $('#sms').value='';
   mode('sms');
+  $('#title').textContent=channel==='push'?'Проверьте уведомления':'Проверьте SMS';
+  document.querySelector('label[for=sms]').textContent=channel==='push'?'Код с привязанного устройства':'Код из SMS';
 });
 $('#sms-form').onsubmit=run(async()=>{
-  me=await api('/phone/confirm',{method:'POST',body:{phone,code:$('#sms').value}});
+  me=await api('/'+channel+'/confirm',{method:'POST',body:{phone,code:$('#sms').value}});
   $('#sms').value='';
   await enter();
 });
 mode('login');
-message('Открываем кабинет…');
+
 $('#login-panel').inert=true;
 try{
   const features=await api('/features');
   registration=features.registration;
+  pushKey=features.pushKey;
+  $('#request-push').hidden=!pushKey;
   const missing=[];
   for(const [id,key,label] of [['phone-start','phone','Телефон'],['google','google','Google'],['apple','apple','Apple']]){
     $('#'+id).disabled=!features.providers?.[key];
@@ -238,7 +250,7 @@ try{
   }
   $('#availability').textContent=missing.length?'Пока недоступно · '+missing.join(', '):'';
   mode(registration&&location.hash==='#register'?'register':'login');
-  message('Проверяем вход…');
+
   if(query.has('error') || (flow&&!verifier))throw new Error('Вход отменён. Выберите способ входа ещё раз.');
   me=flow&&verifier?await api('/social/finish',{method:'POST',body:{flow,verifier}}):await api('/me');
   await enter();

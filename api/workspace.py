@@ -22,6 +22,7 @@ from .security import check_password, digest, hash_password
 from .storage import attempts, cases, connect, documents, events, sessions, users
 from .registration import identifier, install
 from .providers import install_providers, options
+from .push import public_key, install_push
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -102,7 +103,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
     dummy_password = hash_password(secrets.token_urlsafe(32))
     if public_origin:
         install(app, engine, encryption_key, public_origin)
-        install_providers(app, engine, encryption_key, public_origin, secure)
+        phone_name, provider_session = install_providers(app, engine, encryption_key, public_origin, secure)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request, exc):
@@ -110,7 +111,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
 
     @app.get('/api/features')
     def features():
-        return {'registration':bool(public_origin), 'providers':options() if public_origin else {}}
+        return {'pushKey':public_key() if public_origin else '', 'registration':bool(public_origin), 'providers':options() if public_origin else {}}
 
     @app.middleware('http')
     async def security_headers(request, call_next):
@@ -145,6 +146,9 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         if request.method not in ('GET', 'HEAD') and not hmac.compare_digest(request.headers.get('x-csrf-token', ''), session['csrf']):
             raise HTTPException(403, 'Обновите страницу: защитный токен недействителен.')
         return {**dict(user), 'csrf': session['csrf']}
+
+    if public_origin:
+        install_push(app, engine, encryption_key, authenticated, phone_name, provider_session)
 
     def get_case(conn, case_id, user):
         row = conn.execute(select(cases).where(cases.c.id == case_id)).mappings().first()

@@ -1,5 +1,7 @@
 import pytest
-pytest.importorskip('sqlcipher3')
+import platform
+if platform.system() != 'Linux' or platform.machine() != 'x86_64':
+    pytest.skip('Production SQLCipher wheel runs on Linux x86_64',allow_module_level=True)
 from api.vault import volume
 from api.storage import connect, users
 from sqlalchemy import insert, select

@@ -103,11 +103,35 @@ test('menu selection and history survive reset and reload',async({page})=>{
   await page.locator('.choice-menu [data-state=risk]').click();
   await expect(page.locator('.choice-button').first()).toHaveAttribute('data-state','risk');
   await page.click('#clear');
+  await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem('kontur-demo-v1'))?.encrypted);
   await page.reload();
   await page.click('a[href="#journal"]');
-  await expect(page.locator('#journal-list details')).toHaveCount(1);
-  await page.locator('#journal-list summary').click();
-  await expect(page.locator('#journal-list ol')).toContainText('Есть сигнал');
+  await expect(page.locator('#journal-list .deal-row')).toHaveCount(1);
+  await expect(page.locator('#journal-list')).not.toContainText(/До подписания|Есть сигнал|\d+:\d+|из 21/);
   await page.click('#erase-history');
+  await page.locator('.confirm-change button').last().click();
   await expect(page.locator('#journal-count')).toHaveText('(0)');
+});
+
+test('accessible theme and listing examples',async({page})=>{
+  await page.goto('/');
+  await page.click('.vision');
+  await expect(page.locator('html')).toHaveClass(/contrast/);
+  for(const width of [320,390,768,1024,1440]){
+    await page.setViewportSize({width,height:850});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  }
+  for(const [id,result] of [['mortgage','review'],['fraction','review'],['gift','incomplete']]){
+    await page.selectOption('#scenario',id);
+    await page.click('#load');
+    if(id!=='mortgage')await page.locator('.confirm-change button').last().click();
+    await expect(page.locator('#status')).toHaveAttribute('data-type',result);
+    await expect(page.locator('#example-note a')).toBeVisible();
+    await expect(page.locator('#advisor strong')).toBeVisible();
+  }
+  await page.goto('/cabinet');
+  await expect(page.locator('.vision')).toHaveAttribute('aria-pressed','true');
+  await expect(page.locator('#message')).toBeEmpty();
+  await page.click('.vision');
+  await expect(page.locator('html')).not.toHaveClass(/contrast/);
 });

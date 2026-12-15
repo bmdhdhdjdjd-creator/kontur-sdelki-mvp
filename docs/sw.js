@@ -1,9 +1,9 @@
 // Only static, public files can be served offline. Never cache cabinet or API requests.
 const prefix = 'kontur-public-';
-const version = prefix + '3';
+const version = prefix + '4';
 const urls = new Set([
   './', './index.html', './news.html', './style.css?v=6', './refresh.css?v=3',
-  './lower.css?v=3', './news.css?v=3', './app.js?v=3', './navigation.js', './engine.js', './controls.js', './controls.css', './lower.js?v=3',
+  './lower.css?v=3', './news.css?v=3', './app.js?v=4', './navigation.js', './engine.js', './controls.js?v=4', './controls.css?v=4', './advisor.js', './draft-store.js', './access.js', './access.css', './lower.js?v=4',
   './photo-2454687.jpg', './photo-8815849.jpg', './photo-8036579.jpg',
   './rules.json', './transaction-hero.webp', './app.webmanifest', './icon.svg',
   './icon-180.png', './icon-192.png', './icon-512.png'
@@ -35,4 +35,13 @@ self.addEventListener('fetch', event => {
       return (await cache.match(request)) || Response.error();
     }
   })());
+});
+
+self.addEventListener('push',event=>{
+  const code=event.data?.json()?.code;
+  if(typeof code!=='string'||!/^\d{6}$/.test(code))return;
+  event.waitUntil(self.registration.showNotification('Контур сделки · Код входа',{
+    body:code+' · Действует 5 минут. Никому не сообщайте код.',
+    tag:'kontur-login',icon:'./icon-192.png'
+  }));
 });

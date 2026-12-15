@@ -84,3 +84,27 @@ def test_phone_once(client,monkeypatch):
     assert client.post('/api/phone/confirm',json=payload).json()['role']=='analyst'
     assert client.get('/api/me').json()['username'].startswith('tel:')
     assert client.post('/api/phone/confirm',json=payload).status_code==422
+
+
+def test_push_after_phone_verification(client,monkeypatch):
+    from api import push
+    for name in ('TWILIO_ACCOUNT_SID','TWILIO_AUTH_TOKEN','TWILIO_VERIFY_SID',
+                 'VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT'):
+        monkeypatch.setenv(name,'test')
+    monkeypatch.setattr('api.providers.sms',lambda *args:None)
+    deliveries=[]
+    monkeypatch.setattr(push,'deliver',lambda device,code: deliveries.append(code))
+    phone={'phone':'+12025550124'}
+    sub={'endpoint':'https://fcm.googleapis.com/fcm/send/example','keys':{'p256dh':'x'*87,'auth':'a'*22}}
+    assert client.post('/api/push/device',json=sub).status_code==401
+    client.post('/api/phone/send',json=phone)
+    signed=client.post('/api/phone/confirm',json={**phone,'code':'012345'}).json()
+    headers={'X-CSRF-Token':signed['csrf']}
+    assert client.post('/api/push/device',json=sub,headers=headers).status_code==200
+    client.post('/api/logout',headers=headers)
+    assert client.post('/api/push/send',json=phone).status_code==200
+    assert len(deliveries)==1 and len(deliveries[0])==6 and deliveries[0].isdigit()
+    assert client.post('/api/push/send',json=phone).status_code==429
+    payload={**phone,'code':deliveries[0]}
+    assert client.post('/api/push/confirm',json=payload).json()['username']==signed['username']
+    assert client.post('/api/push/confirm',json=payload).status_code==422

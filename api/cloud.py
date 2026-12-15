@@ -20,6 +20,7 @@ if os.getuid() == 0:
 os.umask(0o077)
 engine, document_key = volume(root, os.environ['KONTUR_STORAGE_MASTER'])
 metadata.create_all(engine)
+print('Encrypted storage ready. Integrity verified.', flush=True)
 domain = os.environ['KONTUR_DOMAIN']
 app = create_app(None, root/'documents', document_key, engine=engine,
                  secure=True, public_origin='https://' + domain)

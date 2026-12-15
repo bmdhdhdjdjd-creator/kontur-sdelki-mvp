@@ -32,3 +32,9 @@ def connect(url):
     engine = create_engine(url, connect_args={'check_same_thread': False} if url.startswith('sqlite') else {}, pool_pre_ping=True)
     metadata.create_all(engine)
     return engine
+
+push_devices = Table('push_devices', metadata,
+    Column('account',String(80),primary_key=True),Column('subscription',Text,nullable=False))
+push_codes = Table('push_codes',metadata,
+    Column('account',String(80),primary_key=True),Column('proof',String(64),nullable=False),
+    Column('expires',Integer,nullable=False),Column('tries',Integer,nullable=False))

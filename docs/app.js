@@ -1,4 +1,6 @@
-import {decorate,entry} from './controls.js';
+import {openDraft} from './draft-store.js';
+import {listings,showAdvice} from './advisor.js';
+import {decorate,entry,confirmChange} from './controls.js?v=4';
 import {assess, labels, outcomes, decisionError} from './engine.js';
 
 const $ = selector => document.querySelector(selector);
@@ -26,21 +28,31 @@ const addItem = (list, value) => {
   list.append(item);
 };
 
+const samples=document.createElement('optgroup');
+samples.label='По открытым объявлениям';
+for(const [id,listing] of Object.entries(listings))samples.append(new Option(listing.title,id));
+$('#scenario').append(samples);
 let activeGroup = groups[0].id;
 let state = initial();
+let draft;
+function unavailable(){
+  $('.demo-note').textContent='Не удалось открыть или сохранить данные в этом браузере. Новые отметки доступны только до перезагрузки.';
+}
 try {
-  const previous = JSON.parse(localStorage.getItem(storageKey));
+  draft=await openDraft(storageKey);
+  const previous=draft.stored;
   if (previous && phases[previous.stage] && previous.answers && previous.decisions && Array.isArray(previous.journal)) {
     state = previous;
   }
 } catch {
-  // Private browsing or unavailable storage still permits an in-memory session.
+  unavailable();
 }
 state.number ??= 1;
 state.archive ??= [];
+if (state.listing)$('#scenario').value=state.listing;
 const code = card => 'КС-' + String(card.number).padStart(3,'0');
 function persist() {
-  try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch {}
+  draft?.save(state).catch(unavailable);
 }
 function log(text, stage = state.stage) {
   state.journal.unshift({date: now(), stage, text});
@@ -109,6 +121,7 @@ function renderRules() {
 }
 function renderSummary() {
   const result = assess(rules, state.answers, state.stage);
+  showAdvice(result,rules);
   $('#status').dataset.type = result.type;
   $('#result-title').textContent = outcomes[result.type][0];
   $('#result-help').textContent = outcomes[result.type][1];
@@ -133,22 +146,31 @@ function renderSummary() {
   $('#erase-history').hidden=!state.archive.length;
   if(!cards.length)journal.textContent='Здесь появятся карточки после первой отметки.';
   for(const card of cards){
-    const item=document.createElement('details');
-    const head=document.createElement('summary');
-    const history=document.createElement('ol');
     const outcome=assess(rules,card.answers,card.stage);
     const decision=card.decisions[card.stage];
-    head.append(entry(code(card)+' · '+(card.title||'Своя проверка')+(card===state?' · открыта':''),
-      format(card.journal[0].date),phases[card.stage][0],outcome.checked+' из '+outcome.eligible.length,
+    journal.append(entry(code(card)+' · '+(card.title||'Своя проверка'),
       decision?decisions[decision.value]:outcomes[outcome.type][0]));
-    for(const event of card.journal)addItem(history, format(event.date)+' · '+phases[event.stage][0]+' · '+event.text);
-    item.append(head,history);
-    journal.append(item);
   }
 }
-$('#erase-history').onclick=()=>{state.archive=[];persist();renderSummary();};
+$('#erase-history').onclick=async()=>{
+  if(!await confirmChange('Очистить архив?', 'Удалятся сохранённые в этом браузере карточки. Текущая проверка останется.', 'Очистить архив'))return;
+  state.archive=[];persist();renderSummary();
+};
 document.querySelector('a[href="#journal"]').onclick=()=>{$('#journal').open=true;};
 function render() {
+  const listing=listings[state.listing];
+  const note=$('#example-note');
+  note.hidden=!listing;
+  if(listing){
+    const heading=document.createElement('strong');
+    heading.textContent=listing.title+' · '+listing.price;
+    const facts=document.createElement('p');
+    facts.textContent=listing.fact+' '+listing.check;
+    const link=document.createElement('a');
+    link.href=listing.url;link.target='_blank';link.rel='noreferrer';
+    link.textContent=listing.source+' ↗';
+    note.replaceChildren(heading,facts,link,' · Учебный разбор. Доступность и цена могут измениться.');
+  }
   renderStage();
   renderGroups();
   renderRules();
@@ -162,7 +184,11 @@ function loadScenario(id) {
     title:id==='blank'?'Своя проверка':$('#scenario').selectedOptions[0].text};
   activeGroup = id === 'representative' ? 'owner' : id === 'payment' ? 'payment' : 'property';
   state.stage = id === 'payment' ? 2 : 0;
-  if (id !== 'blank') {
+  if (Object.hasOwn(listings,id)) {
+    state.listing=id;
+    for(const key of listings[id].flags)state.answers[key]={value:'risk',phase:0,date:now()};
+    log('Загружено объявление');
+  } else if (id !== 'blank') {
     const date = now();
     for (const rule of rules.filter(rule => rule.stage <= state.stage)) {
       state.answers[rule.id] = {value: ['authority','minors','enforcement','lastchange'].includes(rule.id) ? 'na' : 'ok', date, phase: state.stage};
@@ -191,8 +217,8 @@ for (const button of document.querySelectorAll('[data-stage]')) {
     render();
   };
 }
-$('#load').onclick = () => {
-  if (state.journal.length && !window.confirm('Заменить текущую карточку учебным примером?')) return;
+$('#load').onclick = async () => {
+  if (state.journal.length && !await confirmChange('Открыть другую карточку?', 'Текущая проверка сохранится в журнале сделок.', 'Открыть')) return;
   loadScenario($('#scenario').value);
 };
 $('#clear').onclick = () => {
@@ -218,6 +244,7 @@ $('#export').onclick = () => {
     'КОНТУР СДЕЛКИ · УЧЕБНОЕ ЗАКЛЮЧЕНИЕ '+code(state),
     'Этап: ' + phases[state.stage][0],
     'Сформировано: ' + format(now()),
+    ...(state.listing?[state.title,listings[state.listing].url,listings[state.listing].fact,listings[state.listing].check]:[]),
     'Результат: ' + outcomes[result.type][0],
     'Проверки с отметками: ' + result.checked + ' из ' + result.eligible.length,
     'Решение специалиста: ' + (decision ? decisions[decision.value] + ' (' + format(decision.date) + ')' : 'не зафиксировано'),
@@ -228,7 +255,7 @@ $('#export').onclick = () => {
         ' | Ожидаемый источник: ' + rule.source +
         (answer ? ' | Отметка от ' + format(answer.date) : '') +
         (answer?.value === 'risk' ? ' | Следующий шаг: ' + rule.action : '');
-    }), '', 'ЖУРНАЛ', ...state.journal.map(entry => format(entry.date) + ' | ' + phases[entry.stage][0] + ' | ' + entry.text)
+    })
   ];
   const url = URL.createObjectURL(new Blob(['\uFEFF', lines.join('\r\n')], {type:'text/plain;charset=utf-8'}));
   const anchor = document.createElement('a');
