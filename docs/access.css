@@ -76,3 +76,10 @@ html.contrast, .contrast body, .contrast body *:not(svg,path,img,progress) {
   .contrast .workspace-wrap .case-controls form, .contrast .workspace-wrap form { min-width:0; grid-template-columns:minmax(0,1fr); }
   .contrast .workspace-wrap button,.contrast body .count,.contrast body input { max-width:100%; }
 }
+.contrast .stage-bar button strong { max-width:none; overflow-wrap:normal!important; }
+@media(max-width:710px){
+  .contrast .top-in { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+  .contrast .top-in .brand { gap:6px; }
+  .contrast .top-in .brand-icon { width:30px; height:30px; }
+  .contrast .top-in nav { justify-content:space-between; gap:8px; }
+}

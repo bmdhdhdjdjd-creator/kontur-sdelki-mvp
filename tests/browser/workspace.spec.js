@@ -119,6 +119,7 @@ test('accessible theme and listing examples',async({page})=>{
   await expect(page.locator('html')).toHaveClass(/contrast/);
   for(const width of [320,390,768,1024,1440]){
     await page.setViewportSize({width,height:850});
+    expect(await page.locator('.stage-bar strong').first().evaluate(el=>el.offsetHeight<=parseFloat(getComputedStyle(el).lineHeight)*2)).toBeTruthy();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
   for(const [id,result] of [['mortgage','review'],['fraction','review'],['gift','incomplete']]){

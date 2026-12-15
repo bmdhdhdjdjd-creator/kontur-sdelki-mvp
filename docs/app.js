@@ -264,5 +264,13 @@ $('#export').onclick = () => {
   anchor.click();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
 };
-render();
-
+const exampleId=new URLSearchParams(location.search).get('example');
+if(Object.hasOwn(listings,exampleId)){
+  $('#scenario').value=exampleId;
+  history.replaceState(null,'',location.pathname+location.hash);
+  if(!state.journal.length)loadScenario(exampleId);
+  else {
+    render();
+    if(state.listing!==exampleId)$('#load').textContent='Открыть выбранный пример';
+  }
+} else render();
