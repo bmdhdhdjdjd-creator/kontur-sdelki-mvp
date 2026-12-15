@@ -1,0 +1,1 @@
+Tesseract OCR, tessdata_fast, Apache-2.0. Unmodified Russian LSTM model from https://github.com/tesseract-ocr/tessdata_fast/blob/main/rus.traineddata SHA-256 e16e5e036cce1d9ec2b00063cf8b54472625b9e14d893a169e2b0dedeb4df225

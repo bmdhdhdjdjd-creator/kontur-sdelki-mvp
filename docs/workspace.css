@@ -5,3 +5,8 @@
 #push-settings p {font-size:15px;color:#415974}
 #push-settings button {margin:4px 0}
 #sms {font-size:22px;letter-spacing:.25em;text-align:center}
+#expert{overflow-wrap:anywhere}
+#expert details{padding:10px 0;border-top:1px solid #ccdce9}
+#expert summary{cursor:pointer;font-weight:600}
+#expert details p{margin:10px 0}
+#expert details p+p{border-top:1px solid #d9e4ee;padding-top:10px}

@@ -156,7 +156,7 @@ $('#erase-history').onclick=async()=>{
   if(!await confirmChange('Очистить архив?', 'Удалятся сохранённые в этом браузере карточки. Текущая проверка останется.', 'Очистить архив'))return;
   state.archive=[];persist();renderSummary();
 };
-document.querySelector('a[href="#journal"]').onclick=()=>{$('#journal').open=true;};
+document.querySelectorAll('a[href="#journal"]').forEach(link=>link.onclick=()=>{$('#journal').open=true;});
 function render() {
   const listing=listings[state.listing];
   const note=$('#example-note');

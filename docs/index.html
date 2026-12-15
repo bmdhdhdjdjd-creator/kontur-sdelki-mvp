@@ -16,22 +16,27 @@
 <script src="./navigation.js"></script>
 <title>Контур сделки — предварительная проверка</title>
 <link rel="stylesheet" href="./style.css?v=6">
-<script type="module" src="./app.js?v=4"></script>
+<script type="module" src="./app.js?v=5"></script>
 <link rel="stylesheet" href="./refresh.css?v=3">
-<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css?v=4"><link rel="stylesheet" href="./access.css"><script src="./access.js"></script><script defer src="./pwa.js"></script></head>
-<body>
+<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css?v=4"><link rel="stylesheet" href="./access.css"><script src="./access.js"></script><script defer src="./pwa.js"></script><link rel="stylesheet" href="./landing.css"></head>
+<body id="top">
 <div class="hero">
   <header class="wrap top-in">
-    <a class="brand" href="./"><img class="brand-icon" src="./icon.svg" width="38" height="38" alt="">Контур сделки</a>
-    <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал</a></nav>
-    <div class="account-actions">
-      <a class="cabinet-link" href="./cabinet">Вход и регистрация</a>
-
-    </div>
-  <button type="button" class="vision" aria-pressed="false" title="Версия для слабовидящих" aria-label="Версия для слабовидящих">Аа</button></header>
+    <a class="wordmark" href="./">Контур <span>сделки</span></a>
+    <a href="./cabinet" class="cabinet-link" aria-label="Вход и регистрация">Войти</a>
+    <a class="outline-action" href="#assessment">Начать проверку</a>
+    <button type="button" class="vision" aria-pressed="false" title="Версия для слабовидящих" aria-label="Версия для слабовидящих">Аа</button>
+    <details class="jump"><summary aria-label="Меню"><svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M2 4h22M2 12h22M2 20h22" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></summary>
+      <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал сделок</a><a href="./news.html">Новости</a><a href="#faq">Частые вопросы</a><a href="#fraud">Сообщить о мошенничестве</a></nav>
+    </details>
+  </header>
   <div class="wrap intro">
-    <h1>Проверка сделки<br>с квартирой</h1>
-    <p class="intro-copy">Сверьте документы и условия расчёта до подписания договора.</p>
+    <div><h1>Проверьте сделку с квартирой в Москве</h1>
+    <p class="intro-copy">Сверьте документы, проверьте условия расчёта и узнайте, что уточнить до покупки квартиры на вторичном рынке.</p>
+    <a href="./cabinet" class="start-action">Проверить документы <span aria-hidden="true">→</span></a></div>
+    <div class="house"><img src="./transaction-hero.webp" alt="Подписание договора рядом с ключами от квартиры" fetchpriority="high">
+      <svg viewBox="0 0 400 330" aria-hidden="true"><path d="M150 327 245 230Q250 225 255 230L300 275Q305 280 310 275L393 190M351 187Q376 206 393 190Q378 211 394 233" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+    </div>
   </div>
 </div>
 <main class="wrap">
@@ -128,18 +133,28 @@
     </div>
   </div>
 </section>
+<section class="answers" id="faq">
+  <div class="wrap">
+    <h2>Частые вопросы</h2>
+    <details><summary>С чего начать проверку квартиры?</summary><p>Откройте <a href="#assessment">карточку сделки</a> и выберите этап. Для знакомства с проверкой загрузите учебный пример. Чтобы сверить файлы, войдите в кабинет и создайте карточку.</p></details>
+    <details><summary>Какие документы распознаёт сервис?</summary><p>Загрузите учебную выписку ЕГРН и проект договора по одному файлу. Подходят PDF до восьми страниц и фотографии PNG или JPEG. Лимит каждого файла — 5 МБ. Используйте вымышленные данные.</p></details>
+    <details><summary>Что делать, если реквизиты не совпадают?</summary><p>Откройте разбор в карточке и найдите указанные страницы. Сверьте номер, площадь и цену с оригиналами. Если изображение размыто, загрузите более чёткую копию. Расхождение само по себе не доказывает обман.</p></details>
+    <details><summary>Проверяет ли сервис подлинность документов?</summary><p>Пока нет. Модель сравнивает сведения из загруженных файлов и учитывает ваши отметки. Прямого доступа к государственным реестрам нет. Заключение проверяет специалист.</p></details>
+    <details><summary>Как получить заключение по сделке?</summary><p>В <a href="./cabinet">личном кабинете</a> откройте карточку и сохраните отметки. Нажмите «Скачать заключение», чтобы получить текстовый отчёт с расхождениями, источниками и планом проверки.</p></details>
+    <details><summary>Обращение поступит в МВД?</summary><p>Нет. Форма <a href="#fraud">«Сообщить о мошенничестве»</a> помогает составить и скачать черновик. Проект не принимает официальные заявления и не отправляет их в ведомство.</p></details>
+  </div>
+</section>
 <footer class="site-bottom">
-  <div class="lower-wrap">
-    <div><strong>Контур сделки</strong><p>Предварительная проверка<br>сделок с квартирами в Москве</p></div>
+  <div class="wrap">
+    <strong>Контур сделки</strong>
     <nav aria-label="Ссылки внизу страницы">
-      <button data-info="about">О проекте</button>
-      <button id="install" data-info="install-info">Установить приложение</button>
-      <a href="#assessment">Проверка сделки</a>
-      <a href="#fraud">Сообщить о мошенничестве</a>
-      <a href="./news.html">Новости</a>
-      <button data-info="contacts">Контакты</button>
-      <button data-info="privacy">Политика конфиденциальности</button>
+      <div><button data-info="about">О проекте</button><a href="./news.html">Новости</a><button data-info="contacts">Контакты</button></div>
+      <div><a href="#assessment">Проверка сделки</a><a href="#result">Заключение</a><a href="#journal">Журнал сделок</a></div>
+      <div><a href="./cabinet">Личный кабинет</a><a href="./cabinet#register">Регистрация</a><button id="install" data-info="install-info">Установить приложение</button></div>
+      <div><a href="#faq">Частые вопросы</a><a href="#fraud">Сообщить о мошенничестве</a><button data-info="privacy">Политика конфиденциальности</button></div>
     </nav>
+    <div class="credits"><span>© 2026 Контур сделки</span><a href="#top">Наверх ↑</a></div>
+    <p>Пилотный проект для проверки сделок на вторичном рынке Москвы. Используйте только учебные документы. Проект не является официальным сервисом МВД России.</p>
   </div>
 </footer>
 <dialog id="install-info" aria-labelledby="install-title">
@@ -165,7 +180,7 @@
   <p class="draft-note">Раздел в разработке. Текст политики предварительный и требует доработки.</p>
   <button>Закрыть</button>
 </dialog>
-<script type="module" src="./lower.js?v=5"></script>
+<script type="module" src="./lower.js?v=6"></script>
 <template id="rule-template"><article class="rule"><div><h3></h3><p class="source"></p><p class="checked-at"></p></div><div><label class="sr"></label><select></select></div></article></template>
 </body>
 </html>

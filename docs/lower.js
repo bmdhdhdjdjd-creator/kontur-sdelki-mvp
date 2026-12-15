@@ -52,3 +52,10 @@ for (const button of document.querySelectorAll('[data-info]')) {
   });
   dialog.querySelector('button').addEventListener('click', () => dialog.close());
 }
+const jump=document.querySelector('.jump');
+document.addEventListener('click',e=>{
+  if(!jump.contains(e.target)||e.target.closest('a'))jump.open=false;
+});
+document.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&jump.open){jump.open=false;jump.querySelector('summary').focus();}
+});

@@ -1,4 +1,4 @@
-import {showAdvice} from './advisor.js';
+
 import {decorate,entry,confirmChange} from './controls.js?v=4';
 if (location.pathname.startsWith('/kontur-sdelki-mvp/')) location.replace('https://kontur-cabinet-production.up.railway.app/cabinet' + location.hash);
 const $ = s => document.querySelector(s);
@@ -8,7 +8,7 @@ let me, groups=[], current, pending={};
 let busy=false;
 function clearPrivateState(){
   current=null;pending={};$('#deals').replaceChildren();$('#deal-count').textContent='';$('#case-content').hidden=true;
-  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid','advisor'])$('#'+id).replaceChildren();
+  for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid','advisor','expert'])$('#'+id).replaceChildren();
   $('#reason').value='';$('#document').value='';$('#case-list').replaceChildren(new Option('Выберите карточку',''));
 }
 function lockControls(){
@@ -95,23 +95,43 @@ function render(){
       const select=element('select');select.id='check-'+rule.id;
       for(const [value,label]of Object.entries(values)){if(value!=='na'||rule.allow_na)select.add(new Option(label,value));}
       select.value=stale?'unknown':answer?.value??'unknown';
-      select.onchange=()=>{pending[rule.id]=select.value;$('#advisor').textContent='Сохраните отметки для обновления рекомендации.';$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
+      select.onchange=()=>{pending[rule.id]=select.value;$('#expert').replaceChildren();$('#advisor').textContent='Сохраните отметки для обновления рекомендации.';$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
       article.append(body,select);container.append(article);decorate(select,rule.label);
     }
   }
   $('#pending').textContent='Нет несохранённых изменений';
-  showAdvice(current.assessment,groups.flatMap(group=>group.rules));
+
   $('#outcome').textContent=names[current.assessment.outcome];$('#completeness').textContent=`Подтверждено на этом этапе: ${current.assessment.checked} из ${current.assessment.total}`;
   $('#signals').replaceChildren();for(const rule of current.assessment.signals)$('#signals').append(element('li',rule.action));
   const d=current.decision;$('#saved-decision').textContent=d?`${names[d.value]} · ${d.actor} · ${date(d.date)}. ${d.reason}`:'Решение ещё не зафиксировано.';
   for(const control of $('#decision-form').elements){control.disabled=me.role==='analyst';delete control.dataset.busyDisabled;}
   $('#workspace-decision').querySelector('[value="continue"]').disabled=current.assessment.outcome!=='continue';
-  $('#workspace-decision').value=current.assessment.outcome==='continue'?'continue':'review';
+  $('#workspace-decision').value=current.assessment.outcome==='continue'&&!current.documentAlerts?'continue':'review';
   $('#reason').value='';
   if(busy)lockControls();
 }
+const sections={inventory:'Распознанные документы',evidence:'Реквизиты',alerts:'Что требует внимания',actions:'План проверки'};
+function expertView(info){
+  $('#advisor').textContent='';
+  const box=$('#expert');
+  current.documentAlerts=info.alerts.length>0;
+  box.replaceChildren(element('strong',info.headline),element('p',info.summary));
+  for(const [key,label] of Object.entries(sections)){
+    if(!info[key].length)continue;
+    const block=element('details');
+    block.open=key==='alerts'||key==='actions';
+    block.append(element('summary',label+' · '+info[key].length));
+    for(const line of info[key])block.append(element('p',line));
+    box.append(block);
+  }
+  box.append(element('small',info.notice));
+}
 async function extras(){
-  const [docs,audit]=await Promise.all([api(`/cases/${current.id}/documents`),api(`/cases/${current.id}/audit`),listCases()]);
+  $('#expert').replaceChildren();
+  const [report,audit]=await Promise.all([api(`/cases/${current.id}/report`),api(`/cases/${current.id}/audit`),listCases()]);
+  if(report.revision!==current.revision)throw new Error('Карточка изменилась. Нажмите «Обновить».');
+  const docs=report.documents;
+  expertView(report.expert);
   $('#documents').replaceChildren();
   for(const doc of docs){const li=element('li'),b=element('button',`${doc.name} · ${Math.ceil(doc.size/1024)} КБ`);b.onclick=run(async()=>{const r=await fetch(`/api/cases/${current.id}/documents/${doc.id}`);if(!r.ok)throw new Error('Не удалось скачать документ. Обновите вход и повторите.');download(await r.blob(),doc.name);await openCase(current.id);});li.append(b);$('#documents').append(li);}
   $('#audit-valid').textContent=audit.valid?'Целостность цепочки событий подтверждена.':'Нарушена целостность журнала — требуется расследование.';
@@ -133,18 +153,22 @@ $('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',
 $('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
 $('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!await confirmChange('Обновить карточку?', 'Несохранённые отметки будут потеряны. Загрузить сохранённую версию?', 'Обновить'))return;if(current)await openCase(current.id);else await listCases();});
 $('#save-checks').onclick=run(async()=>{if(!Object.keys(pending).length)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage:current.stage,answers:pending}});pending={};await extras();render();message('Отметки сохранены на сервере.');});
-for(const button of document.querySelectorAll('[data-phase]'))button.onclick=run(async()=>{ensureSaved();const stage=Number(button.dataset.phase);if(stage===current.stage)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage,answers:{}}});render();await extras();});
-$('#decision-form').onsubmit=run(async()=>{ensureSaved();current=await api(`/cases/${current.id}/decision`,{method:'POST',body:{revision:current.revision,value:$('#workspace-decision').value,reason:$('#reason').value}});render();await extras();});
-$('#upload-form').onsubmit=run(async()=>{ensureSaved();const data=new FormData();data.append('file',$('#document').files[0]);await api(`/cases/${current.id}/documents`,{method:'POST',body:data});$('#document').value='';await openCase(current.id);message('Документ зашифрован и сохранён.');});
+for(const button of document.querySelectorAll('[data-phase]'))button.onclick=run(async()=>{ensureSaved();const stage=Number(button.dataset.phase);if(stage===current.stage)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage,answers:{}}});await extras();render();});
+$('#decision-form').onsubmit=run(async()=>{ensureSaved();if(current.documentAlerts&&$('#workspace-decision').value==='continue'&&!await confirmChange('Остались замечания к документам','Подтвердите, что сверили оригиналы и объяснили расхождения в обосновании.','Зафиксировать'))return;current=await api(`/cases/${current.id}/decision`,{method:'POST',body:{revision:current.revision,value:$('#workspace-decision').value,reason:$('#reason').value}});await extras();render();});
+$('#upload-form').onsubmit=run(async()=>{ensureSaved();const data=new FormData();message('Распознаём документ и сверяем реквизиты…');data.append('file',$('#document').files[0]);await api(`/cases/${current.id}/documents`,{method:'POST',body:data});$('#document').value='';await openCase(current.id);message('Документ сохранён. Результаты в разборе сделки.');$('#expert').scrollIntoView({block:'start'});});
 $('#report').onclick=run(async()=>{ensureSaved();const report=await api(`/cases/${current.id}/report`);download(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),'kontur-report.json');});
 $('#report-text').onclick=run(async()=>{
   ensureSaved();const report=await api(`/cases/${current.id}/report`);
   const phases=['До подписания','До регистрации','До расчётов'];
   const lines=['КОНТУР СДЕЛКИ — ПРЕДВАРИТЕЛЬНОЕ ЗАКЛЮЧЕНИЕ',report.title,'Карточка: '+report.id,
-    'Дата: '+date(report.generated_at),'Этап: '+phases[report.stage],'Результат: '+names[report.assessment.outcome],
+    'Дата: '+date(report.generated_at),'Этап: '+phases[report.stage],'По ручным отметкам: '+names[report.assessment.outcome],
     'Подтверждено: '+report.assessment.checked+' из '+report.assessment.total,'Версия правил: '+report.assessment.rules_version,
     '',report.notice,'','РЕШЕНИЕ СПЕЦИАЛИСТА',report.decision?`${names[report.decision.value]} · ${report.decision.actor} · ${date(report.decision.date)}\n${report.decision.reason}`:'Не зафиксировано',
-    '','ПРОВЕРКИ'];
+    ''];
+  lines.push('','РАЗБОР СДЕЛКИ',report.expert.headline,report.expert.summary);
+  for(const [key,label] of Object.entries(sections))if(report.expert[key].length)lines.push('',label,...report.expert[key]);
+  lines.push(report.expert.notice);
+  lines.push('','ПРОВЕРКИ');
   for(const rule of groups.flatMap(g=>g.rules).filter(r=>r.stage<=report.stage)){
     const a=report.answers[rule.id];lines.push(rule.label+' — '+(report.assessment.missing.includes(rule.id)?'Требуется сверка':values[a?.value]),'Ожидаемый источник: '+rule.source);
     if(a)lines.push('Последняя ручная отметка: '+values[a.value]+' · '+date(a.date)+' · '+a.actor);

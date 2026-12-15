@@ -6,3 +6,6 @@ cryptography>=46,<52
 python-multipart>=0.0.22,<1
 sqlcipher3-binary==0.6.0; sys_platform == "linux" and platform_machine == "x86_64"
 pywebpush==2.5.0
+Pillow>=12.2,<14
+pypdfium2>=5.10,<6
+tesserocr==2.13.0

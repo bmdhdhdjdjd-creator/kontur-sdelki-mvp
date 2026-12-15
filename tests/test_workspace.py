@@ -184,3 +184,46 @@ def test_tampered_audit_is_reported(env):
     with env.state.engine.begin() as conn:
         conn.execute(update(events).where(events.c.case_id == case['id']).values(payload='{}'))
     assert c.get('/api/cases/'+case['id']+'/audit').json()['valid'] is False
+
+
+def test_document_comparison(env):
+    client = login(env)
+    url = '/api/cases/' + new_case(client)['id']
+    def upload(name):
+        payload=(Path(__file__).parent/'samples'/name).read_bytes()
+        response=client.post(url+'/documents',files={'file':(name,payload)})
+        assert response.status_code == 201
+        return response.json()['id']
+    def report():
+        return client.get(url+'/report').json()['expert']
+    assert report()['headline']=='Недостаточно сведений'
+    first=upload('extract.png')
+    upload('extract.png')
+    assert any('два разных' in x for x in report()['actions'])
+    upload('same.jpg')
+    before=report()
+    assert any('ипотек' in x or 'ограничение' in x for x in before['alerts']),before
+    assert not any('расходятся' in x for x in before['alerts'])
+    assert not any('два разных' in x for x in before['actions'])
+    upload('deal.pdf')
+    after=report()
+    assert any('Договор купли-продажи' in x for x in after['inventory']),after
+    assert any('Выписка ЕГРН' in x for x in after['inventory'])
+    assert any('12000000' in x and 'deal.pdf' in x for x in after['evidence'])
+    assert sum('расходятся' in x for x in after['alerts'])==2,after
+    assert login(env,'other').get(url+'/report').status_code==404
+    cache=Path(env.state.storage)/(first+'.ocr')
+    assert b'77:01:0000000:1234' not in cache.read_bytes()
+    cache.write_bytes(b'corrupted')
+    assert any('повторно' in x for x in report()['alerts'])
+
+
+def test_extract_document_routing():
+    from api.expert import extract,route,recognize
+    info=extract([('Договор купли-продажи квартиры. Цена договора 12 500 000 руб.','PDF'),
+                  ('Кадастровый номер 77:01:1234567:89. Площадь 45,5 м².','OCR')])
+    assert info['fields'][0]['value']=='12500000'
+    assert info['fields'][1]['page']==2
+    assert info['fields'][2]['value']=='45.5'
+    assert 'расчёты' in route({'recipient','transfer'})
+    assert recognize(b'%PDF-broken')['pages']==0

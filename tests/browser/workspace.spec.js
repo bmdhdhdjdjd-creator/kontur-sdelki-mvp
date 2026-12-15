@@ -105,7 +105,8 @@ test('menu selection and history survive reset and reload',async({page})=>{
   await page.click('#clear');
   await page.waitForFunction(()=>!!JSON.parse(localStorage.getItem('kontur-demo-v1'))?.encrypted);
   await page.reload();
-  await page.click('a[href="#journal"]');
+  await page.click('.jump summary');
+  await page.click('.jump a[href="#journal"]');
   await expect(page.locator('#journal-list .deal-row')).toHaveCount(1);
   await expect(page.locator('#journal-list')).not.toContainText(/До подписания|Есть сигнал|\d+:\d+|из 21/);
   await page.click('#erase-history');
@@ -135,4 +136,30 @@ test('accessible theme and listing examples',async({page})=>{
   await expect(page.locator('#message')).toBeEmpty();
   await page.click('.vision');
   await expect(page.locator('html')).not.toHaveClass(/contrast/);
+});
+
+test('synthetic scans produce a source-linked report on mobile',async({page})=>{
+  test.setTimeout(90000);
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/cabinet');
+  await login(page);
+  await create(page,'Учебная сверка документов');
+  for(const file of ['extract.png','deal.pdf']){
+    await page.locator('#document').setInputFiles('tests/samples/'+file);
+    await page.locator('#upload-form button').click();
+    await expect(page.locator('#documents')).toContainText(file,{timeout:35000});
+  }
+  await expect(page.locator('#expert')).toContainText('Кадастровый номер · значения расходятся');
+  await expect(page.locator('#expert')).toContainText('Площадь, м² · значения расходятся');
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+  const download=page.waitForEvent('download');
+  await page.locator('#report-text').click();
+  const fs=await import('node:fs/promises');
+  const text=await fs.readFile(await (await download).path(),'utf8');
+  if(process.env.KONTUR_SAMPLE_EXPORT)await fs.writeFile(process.env.KONTUR_SAMPLE_EXPORT,text);
+  expect(text).toContain('deal.pdf, стр. 1 (OCR)');
+  expect(text).toContain('77:01:0000000:1234');
+  expect(text).toContain('значения расходятся');
+  await page.locator('#logout').click();
+  await expect(page.locator('#expert')).toBeEmpty();
 });

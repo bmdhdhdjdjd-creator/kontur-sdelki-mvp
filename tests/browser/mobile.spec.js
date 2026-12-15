@@ -20,3 +20,15 @@ test('mobile installation from cabinet caches only public pages',async({page,con
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   }
 });
+
+test('FAQ, footer links and registration navigation',async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  await page.goto('/');
+  await page.locator('.site-bottom a[href="#faq"]').click();
+  await page.locator('#faq summary').last().click();
+  await expect(page.locator('#faq details').last().locator('p')).toBeVisible();
+  await page.locator('.site-bottom a[href="#journal"]').click();
+  await expect(page.locator('#journal-list')).toBeVisible();
+  await page.locator('.start-action').click();
+  await expect(page.locator('#login-form')).toBeVisible();
+});

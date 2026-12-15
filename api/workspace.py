@@ -17,6 +17,8 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import delete, insert, select, update, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from starlette.concurrency import run_in_threadpool
+from .expert import analyze, analysis_path, conclude
 from .main import GROUPS, RULES, Screening, evaluate
 from .security import check_password, digest, hash_password
 from .storage import attempts, cases, connect, documents, events, sessions, users
@@ -328,6 +330,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         path = vault / (doc['id']+'.enc')
         try:
             path.write_bytes(cipher.encrypt(payload))
+            await run_in_threadpool(analyze, vault, cipher, doc, payload)
             with engine.begin() as conn:
                 row = get_case(conn, case_id, user)
                 claim_revision(conn, row, row['revision'])
@@ -337,7 +340,8 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
                 conn.execute(update(cases).where(cases.c.id == case_id).values(decision=None, answers=encoded(previous_answers)))
                 conn.execute(insert(documents).values(**doc))
                 append_event(conn, {**dict(row), 'revision': row['revision']+1}, user, 'document_uploaded', doc)
-        except Exception:
+        except BaseException:
+            analysis_path(vault,doc).unlink(missing_ok=True)
             path.unlink(missing_ok=True)
             raise
         return doc
@@ -369,7 +373,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         for index, event in enumerate(audit_rows, 1):
             valid = valid and event['sequence'] == index and event['previous'] == previous and event['digest'] == digest(previous+event['payload'])
             previous = event['digest']
-        return {**row, 'generated_at': now(), 'sources': SOURCES, 'documents': docs,
+        return {**row, 'generated_at': now(), 'expert': conclude(row, docs, vault, cipher), 'sources': SOURCES, 'documents': docs,
                 'audit': {'valid': valid, 'events': len(audit_rows), 'head': previous},
                 'notice': 'Рабочая модель. Отметки внесены вручную; подлинность документов и сведения реестров автоматически не подтверждены.'}
 
