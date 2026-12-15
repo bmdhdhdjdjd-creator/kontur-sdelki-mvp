@@ -18,6 +18,7 @@ from sqlalchemy import delete, insert, select, update, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from starlette.concurrency import run_in_threadpool
+from .support import install_support
 from .expert import analyze, analysis_path, conclude
 from .main import GROUPS, RULES, Screening, evaluate
 from .security import check_password, digest, hash_password
@@ -102,6 +103,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
     vault.mkdir(parents=True, exist_ok=True)
     cipher = Fernet(encryption_key)
     app.state.engine, app.state.storage = engine, vault
+    install_support(app,public_origin)
     dummy_password = hash_password(secrets.token_urlsafe(32))
     if public_origin:
         install(app, engine, encryption_key, public_origin)
