@@ -71,7 +71,8 @@ async function enter(){
   clearPrivateState();
   const catalog=await api('/rules');groups=catalog.groups;$('#version').textContent='Правила · '+catalog.version.slice(0,12);
   $('#identity').textContent=(/^(mail|tel):/.test(me.username)?'Мой кабинет':me.username)+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
-  $('#push-settings').hidden=!(pushKey && me.username.startsWith('tel:'));
+  $('#push-settings').hidden=!(pushKey && /^(mail|tel):/.test(me.username));
+  if(!$('#push-settings').hidden)refreshDevice().catch(()=>{});
   $('#login-panel').hidden=true;$('#cabinet').hidden=false;$('#logout').hidden=false;
   const sources=await api('/sources');$('#sources').replaceChildren();
   for(const source of sources){const item=element('div',undefined,'source-card');item.append(element('strong',source.name),element('span','Не подключён'),element('p',source.detail));$('#sources').append(item);}
@@ -160,10 +161,10 @@ function mode(name){
   const emailMode=['login','register'].includes(name);
   $('#methods').hidden=$('#tabs').hidden=!emailMode||!registration;
   $('#other').hidden=emailMode||name==='verify';
-  for(const id of ['login','register','verify','phone','sms'])$('#'+id+'-form').hidden=id!==name;
+  for(const id of ['login','register','verify','phone','sms','push'])$('#'+id+'-form').hidden=id!==name;
   $('#signin').setAttribute('aria-pressed',name==='login');
   $('#signup').setAttribute('aria-pressed',name!=='login');
-  $('#title').textContent={login:registration?'Вход и регистрация':'Вход в кабинет',register:'Вход и регистрация',verify:'Проверьте почту',phone:'Вход по телефону',sms:'Проверьте SMS'}[name];
+  $('#title').textContent={login:registration?'Вход и регистрация':'Вход в кабинет',register:'Вход и регистрация',verify:'Проверьте почту',phone:'Вход по телефону',sms:'Проверьте SMS',push:'Вход по push-коду'}[name];
   $('#otp').value='';$('#password').value='';$('#new-password').value='';
 }
 $('#signin').onclick=()=>mode('login');
@@ -205,33 +206,60 @@ for(const provider of ['google','apple']){
 }
 $('#phone-start').onclick=()=>mode('phone');
 $('#other').onclick=()=>mode('login');
-let phone, channel='phone',pushKey;
+let destination, channel='phone', pushKey;
+function deviceState(enrolled){
+  $('#device-info').textContent=enrolled?
+    'Устройство привязано. Новая привязка заменит предыдущую.':
+    'Привяжите личный телефон или компьютер. На iPhone откройте приложение с экрана «Домой».';
+  $('#revoke-push').hidden=!enrolled;
+}
+async function refreshDevice(){
+  deviceState(false);
+  const result=await api('/push/device');
+  deviceState(result.enrolled);
+}
 $('#enroll-push').onclick=run(async()=>{
-  if(!('PushManager' in window) || !('serviceWorker' in navigator))throw new Error('Установите приложение на телефон и откройте с домашнего экрана.');
-  if(Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')throw new Error('Разрешите уведомления в настройках устройства.');
+  if(!('PushManager' in window) || !('serviceWorker' in navigator) || !('Notification' in window))
+    throw new Error('Откройте приложение с домашнего экрана или используйте браузер с поддержкой уведомлений.');
+  if(Notification.permission!=='granted' && await Notification.requestPermission()!=='granted')
+    throw new Error('Разрешите уведомления в настройках устройства.');
   await navigator.serviceWorker.register('./sw.js');
   const worker=await navigator.serviceWorker.ready;
-  const sub=await worker.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:pushKey});
+  const key=Uint8Array.from(atob(pushKey.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+  let sub;
+  try{
+    sub=await worker.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:key});
+  }catch{
+    throw new Error('Браузер не смог подключить уведомления. Проверьте разрешения и подключение к сети.');
+  }
   await api('/push/device',{method:'POST',body:sub.toJSON()});
+  deviceState(true);
   message('Теперь коды будут приходить на это устройство.');
 });
 $('#revoke-push').onclick=run(async()=>{
-  if(!await confirmChange('Отключить уведомления?', 'Для входа с телефоном снова потребуется SMS.', 'Отключить'))return;
+  if(!await confirmChange('Отключить уведомления?', 'Для следующего входа понадобится другой способ.', 'Отключить'))return;
   await api('/push/device',{method:'DELETE'});
+  deviceState(false);
   message('Уведомления отключены.');
 });
-$('#phone-form').onsubmit=run(async event=>{
-  phone=$('#phone').value.replace(/[^+0-9]/g,'');
-
-  channel=event.submitter?.value==='push'?'push':'phone';
-  await api('/'+channel+'/send',{method:'POST',body:{phone}});
+$('#push-start').onclick=()=>{
+  mode('push');
+  if($('#username').value.includes('@'))$('#push-email').value=$('#username').value;
+  $('#push-email').focus();
+};
+$('#phone-form').onsubmit=$('#push-form').onsubmit=run(async event=>{
+  const email=event.target.id==='push-form';
+  destination=email?{email:$('#push-email').value.trim()}:{phone:$('#phone').value.replace(/[^+0-9]/g,'')};
+  channel=email||event.submitter?.value==='push'?'push':'phone';
+  await api('/'+channel+'/send',{method:'POST',body:destination});
   $('#sms').value='';
   mode('sms');
+  $('#code-hint').hidden=channel!=='push';
   $('#title').textContent=channel==='push'?'Проверьте уведомления':'Проверьте SMS';
   document.querySelector('label[for=sms]').textContent=channel==='push'?'Код с привязанного устройства':'Код из SMS';
 });
 $('#sms-form').onsubmit=run(async()=>{
-  me=await api('/'+channel+'/confirm',{method:'POST',body:{phone,code:$('#sms').value}});
+  me=await api('/'+channel+'/confirm',{method:'POST',body:{...destination,code:$('#sms').value}});
   $('#sms').value='';
   await enter();
 });
@@ -243,6 +271,7 @@ try{
   registration=features.registration;
   pushKey=features.pushKey;
   $('#request-push').hidden=!pushKey;
+  $('#push-start').hidden=!pushKey;
   const missing=[];
   for(const [id,key,label] of [['phone-start','phone','Телефон'],['google','google','Google'],['apple','apple','Apple']]){
     $('#'+id).disabled=!features.providers?.[key];

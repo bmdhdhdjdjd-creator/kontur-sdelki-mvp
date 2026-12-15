@@ -148,7 +148,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         return {**dict(user), 'csrf': session['csrf']}
 
     if public_origin:
-        install_push(app, engine, encryption_key, authenticated, phone_name, provider_session)
+        install_push(app, engine, encryption_key, authenticated, phone_name, provider_session, secure)
 
     def get_case(conn, case_id, user):
         row = conn.execute(select(cases).where(cases.c.id == case_id)).mappings().first()

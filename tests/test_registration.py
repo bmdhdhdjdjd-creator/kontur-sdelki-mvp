@@ -108,3 +108,31 @@ def test_push_after_phone_verification(client,monkeypatch):
     payload={**phone,'code':deliveries[0]}
     assert client.post('/api/push/confirm',json=payload).json()['username']==signed['username']
     assert client.post('/api/push/confirm',json=payload).status_code==422
+
+
+def test_push_by_email_without_sms_provider(client,monkeypatch):
+    from api import push
+    for name in ('VAPID_PUBLIC_KEY','VAPID_PRIVATE_KEY','VAPID_SUBJECT'):
+        monkeypatch.setenv(name,'test')
+    deliveries=[]
+    monkeypatch.setattr(push,'deliver',lambda device,code:deliveries.append(code))
+    assert client.get('/api/features').json()['pushKey']=='test'
+    assert client.post('/api/register/send',json=address).is_success
+    assert client.post('/api/register/confirm',json=data).is_success
+    signed=client.post('/api/login',json={'username':address['email'],'password':data['password']}).json()
+    headers={'X-CSRF-Token':signed['csrf']}
+    device={'endpoint':'https://web.push.apple.com/abc','keys':{'auth':'x'*22,'p256dh':'y'*87}}
+    assert client.post('/api/push/device',json=device).status_code==403
+    assert client.post('/api/push/device',json=device,headers=headers).is_success
+    assert client.get('/api/push/device').json()['enrolled']
+    assert client.post('/api/logout',headers=headers).is_success
+    assert client.post('/api/push/send',json=address).is_success
+    assert len(deliveries)==1 and len(deliveries[0])==6
+    candidate={**address,'code':deliveries[0]}
+    with TestClient(client.app,base_url='https://testserver') as other:
+        assert other.post('/api/push/confirm',json=candidate).status_code==422
+    result=client.post('/api/push/confirm',json=candidate).json()
+    assert result['username']==signed['username']
+    assert client.post('/api/push/confirm',json=candidate).status_code==422
+    assert client.delete('/api/push/device',headers={'X-CSRF-Token':result['csrf']}).is_success
+    assert not client.get('/api/push/device').json()['enrolled']
