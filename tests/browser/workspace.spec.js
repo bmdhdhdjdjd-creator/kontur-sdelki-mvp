@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 test('mobile registration verifies code and permits subsequent login',async({page})=>{
   await page.setViewportSize({width:390,height:844});
-  await page.goto('/');await page.locator('.signup').click();
+  await page.goto('/');await page.locator('.cabinet-link').click();await page.locator('#signup').click();
   await page.locator('#email').fill('new@example.org');
   await page.locator('#register-form button').click();
   await page.locator('#new-password').fill('synthetic-password-123');
@@ -19,7 +19,7 @@ test('mobile registration verifies code and permits subsequent login',async({pag
   await expect(page.locator('#cabinet')).toBeVisible();
 });
 async function login(page,name='reviewer'){
-  await page.getByLabel('Логин',{exact:true}).fill(name);
+  await page.getByLabel('Почта или логин',{exact:true}).fill(name);
   await page.getByLabel('Пароль',{exact:true}).fill('test-password-long-123');
   await page.getByRole('button',{name:'Войти',exact:true}).click();
   await expect(page.locator('#cabinet')).toBeVisible();
@@ -28,6 +28,7 @@ async function create(page,title){
   await page.locator('#case-title').fill(title);
   await page.getByRole('button',{name:'Создать карточку',exact:true}).click();
   await expect(page.locator('#current-title')).toHaveText(title);
+  await expect(page.locator('#refresh')).toBeEnabled();
 }
 test('full workflow persists, requires recheck and exports a report',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -86,11 +87,27 @@ test('mobile taps open both forms and reset persists without a dialog',async({br
     expect(dialogs).toEqual([]);
     await page.reload();
     await expect(page.locator('#rules select').first()).toHaveValue('unknown');
-    for(const [link,form] of [['.signup','#register-form'],['.cabinet-link','#login-form']]){
-      await page.tap(link);
+    for(const form of ['#register-form','#login-form']){
+      await page.tap('.cabinet-link');
+      if(form==='#register-form')await page.tap('#signup');
       await expect(page.locator(form+' button')).toBeEnabled();
       await expect(page.locator(form)).toBeVisible();
       await page.tap('.back-home');
     }
   } finally {await page.close();}
+});
+
+test('menu selection and history survive reset and reload',async({page})=>{
+  await page.goto('/');
+  await page.locator('.choice-button').first().click();
+  await page.locator('.choice-menu [data-state=risk]').click();
+  await expect(page.locator('.choice-button').first()).toHaveAttribute('data-state','risk');
+  await page.click('#clear');
+  await page.reload();
+  await page.click('a[href="#journal"]');
+  await expect(page.locator('#journal-list details')).toHaveCount(1);
+  await page.locator('#journal-list summary').click();
+  await expect(page.locator('#journal-list ol')).toContainText('Есть сигнал');
+  await page.click('#erase-history');
+  await expect(page.locator('#journal-count')).toHaveText('(0)');
 });

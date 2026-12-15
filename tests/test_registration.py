@@ -47,3 +47,40 @@ def test_invalid_secret_is_not_echoed(client):
     r=client.post('/api/register/confirm',json={**data,'code':'123'})
     assert r.status_code==422 and data['password'] not in r.text
     assert client.post('/api/register/send',json=address,headers={'Origin':'https://invalid.example'}).status_code==403
+
+def test_social_requires_bound_flow_and_verified_email(client,monkeypatch):
+    from api import providers
+    flows=[]
+    def start(path,payload,origin):
+        flows.append(payload['callbackURL'].split('flow=')[1])
+        return {'url':providers.AUTH+'/sign-in/social/init?test'}
+    monkeypatch.setattr(providers,'exchange',start)
+    monkeypatch.setattr(providers,'fetch_identity',lambda v,o: {'emailVerified':v=='verified',**address})
+    assert client.post('/api/social/start/apple').status_code==404
+    assert client.post('/api/social/start/google').status_code==200
+    finish='/api/social/finish'
+    assert client.post(finish,json={'flow':'a'*43,'verifier':'verified'}).status_code==401
+    assert client.post(finish,json={'flow':flows[-1],'verifier':'unverified'}).status_code==403
+    assert client.post('/api/social/start/google').status_code==200
+    payload={'flow':flows[-1],'verifier':'verified'}
+    assert client.post(finish,json=payload).json()['role']=='analyst'
+    assert client.get('/api/me').status_code==200
+    assert client.post(finish,json=payload).status_code==401
+
+
+def test_phone_once(client,monkeypatch):
+    phone={'phone':'+12025550123'}
+    assert client.post('/api/phone/send',json=phone).status_code==503
+    for name in ('TWILIO_ACCOUNT_SID','TWILIO_AUTH_TOKEN','TWILIO_VERIFY_SID'):
+        monkeypatch.setenv(name,'test')
+    def verify(number,code=None):
+        if code and code!='012345':
+            raise HTTPException(422,'Invalid')
+    monkeypatch.setattr('api.providers.sms',verify)
+    assert client.post('/api/phone/send',json=phone).status_code==200
+    assert client.post('/api/phone/send',json=phone).status_code==429
+    assert client.post('/api/phone/confirm',json={**phone,'code':'123456'}).status_code==422
+    payload={**phone,'code':'012345'}
+    assert client.post('/api/phone/confirm',json=payload).json()['role']=='analyst'
+    assert client.get('/api/me').json()['username'].startswith('tel:')
+    assert client.post('/api/phone/confirm',json=payload).status_code==422

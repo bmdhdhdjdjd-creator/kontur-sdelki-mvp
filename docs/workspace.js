@@ -1,3 +1,4 @@
+import {decorate,entry} from './controls.js';
 if (location.pathname.startsWith('/kontur-sdelki-mvp/')) location.replace('https://kontur-cabinet-production.up.railway.app/cabinet' + location.hash);
 const $ = s => document.querySelector(s);
 const names = {continue:'Можно продолжить', review:'Нужна проверка', pause:'Рекомендуется пауза', incomplete:'Недостаточно данных'};
@@ -6,7 +7,7 @@ const actions = {case_created:'Создана карточка',checks_updated:'
 let me, groups=[], current, pending={};
 let busy=false;
 function clearPrivateState(){
-  current=null;pending={};$('#case-content').hidden=true;
+  current=null;pending={};$('#deals').replaceChildren();$('#deal-count').textContent='';$('#case-content').hidden=true;
   for(const id of ['current-title','revision','workspace-rules','outcome','completeness','signals','saved-decision','documents','audit-events','audit-valid'])$('#'+id).replaceChildren();
   $('#reason').value='';$('#document').value='';$('#case-list').replaceChildren(new Option('Выберите карточку',''));
 }
@@ -48,19 +49,36 @@ async function listCases(selected=current?.id){
   const list=await api('/cases');$('#case-list').replaceChildren(new Option('Выберите карточку',''));
   for(const c of list)$('#case-list').add(new Option(c.title,c.id));
   $('#case-list').value=selected??'';
+  $('#deal-count').textContent='('+list.length+')';
+  const deals=$('#deals');
+  deals.replaceChildren();
+  if(!list.length)deals.textContent='Создайте первую карточку сделки.';
+  for(const card of list){
+    const row=entry(card.title,date(card.updated_at),['До подписания','До регистрации','До расчётов'][card.stage],
+      card.assessment.checked+' из '+card.assessment.total,names[card.decision?.value??card.assessment.outcome]);
+    const open=element('button','Открыть историю');
+    open.onclick=run(async()=>{
+      ensureSaved();
+      $('#case-list').value=card.id;
+      await openCase(card.id);
+      const audit=document.querySelector('.audit');
+      audit.open=true;audit.scrollIntoView();
+    });
+    row.append(open);deals.append(row);
+  }
 }
 async function enter(){
   message('');
   $('#retry').hidden=true;
   clearPrivateState();
   const catalog=await api('/rules');groups=catalog.groups;$('#version').textContent='Правила · '+catalog.version.slice(0,12);
-  $('#identity').textContent=(me.username.startsWith('mail:')?'Мой кабинет':me.username)+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
+  $('#identity').textContent=(/^(mail|tel):/.test(me.username)?'Мой кабинет':me.username)+' · '+({admin:'Администратор',reviewer:'Специалист',analyst:'Аналитик'})[me.role];
   $('#login-panel').hidden=true;$('#cabinet').hidden=false;$('#logout').hidden=false;
   const sources=await api('/sources');$('#sources').replaceChildren();
   for(const source of sources){const item=element('div',undefined,'source-card');item.append(element('strong',source.name),element('span','Не подключён'),element('p',source.detail));$('#sources').append(item);}
   await listCases();
 }
-async function openCase(id){current=await api('/cases/'+id);pending={};render();await extras();}
+async function openCase(id){current=await api('/cases/'+id);pending={};await extras();render();}
 function render(){
   $('#case-content').hidden=false;$('#current-title').textContent=current.title;$('#revision').textContent='Версия карточки '+current.revision;
   for(const b of document.querySelectorAll('[data-phase]')){b.setAttribute('aria-pressed',Number(b.dataset.phase)===current.stage);b.disabled=Math.abs(Number(b.dataset.phase)-current.stage)>1;delete b.dataset.busyDisabled;}
@@ -78,7 +96,7 @@ function render(){
       for(const [value,label]of Object.entries(values)){if(value!=='na'||rule.allow_na)select.add(new Option(label,value));}
       select.value=stale?'unknown':answer?.value??'unknown';
       select.onchange=()=>{pending[rule.id]=select.value;$('#pending').textContent='Несохранённых отметок: '+Object.keys(pending).length;};
-      article.append(body,select);container.append(article);
+      article.append(body,select);container.append(article);decorate(select,rule.label);
     }
   }
   $('#pending').textContent='Нет несохранённых изменений';
@@ -92,21 +110,35 @@ function render(){
   if(busy)lockControls();
 }
 async function extras(){
-  const [docs,audit]=await Promise.all([api(`/cases/${current.id}/documents`),api(`/cases/${current.id}/audit`)]);
+  const [docs,audit]=await Promise.all([api(`/cases/${current.id}/documents`),api(`/cases/${current.id}/audit`),listCases()]);
   $('#documents').replaceChildren();
   for(const doc of docs){const li=element('li'),b=element('button',`${doc.name} · ${Math.ceil(doc.size/1024)} КБ`);b.onclick=run(async()=>{const r=await fetch(`/api/cases/${current.id}/documents/${doc.id}`);if(!r.ok)throw new Error('Не удалось скачать документ. Обновите вход и повторите.');download(await r.blob(),doc.name);await openCase(current.id);});li.append(b);$('#documents').append(li);}
   $('#audit-valid').textContent=audit.valid?'Целостность цепочки событий подтверждена.':'Нарушена целостность журнала — требуется расследование.';
-  $('#audit-events').replaceChildren();for(const event of audit.events.toReversed()){$('#audit-events').append(element('li',`${date(event.at)} · ${event.actor} · ${actions[event.action]??event.action}`));}
+  const events=$('#audit-events');
+  events.replaceChildren();
+  for(const event of audit.events.slice().reverse()){
+    const detail=event.detail??{};
+    const actor=event.actor===me.username?'Вы':/^(tel|mail):/.test(event.actor)?'Аналитик':event.actor;
+    const phase=['До подписания','До регистрации','До расчётов'][detail.stage];
+    const parts=[date(event.at),actor,phase,actions[event.action]];
+    if(event.action==='decision')parts.push(names[detail.value],detail.reason);
+    const item=element('li',parts.filter(Boolean).join(' · '));
+    for(const [id,answer] of Object.entries(detail.answers??{})){
+      const label=groups.flatMap(g=>g.rules).find(rule=>rule.id===id)?.label;
+      item.append(element('p',(label??id)+' — '+(values[answer]??answer)));
+    }
+    events.append(item);
+  }
   if(busy)lockControls();
 }
 function download(blob,name){const url=URL.createObjectURL(blob),a=element('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),5000);}
 function ensureSaved(){if(Object.keys(pending).length)throw new Error('Сначала сохраните изменённые отметки.');}
 $('#login-form').onsubmit=run(async()=>{message('Входим…');me=await api('/login',{method:'POST',body:{username:$('#username').value,password:$('#password').value}});$('#password').value='';await enter();});
 $('#logout').onclick=run(async()=>{await api('/logout',{method:'POST'});clearPrivateState();history.replaceState(null,'','/cabinet');location.reload();});
-$('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await listCases(c.id);await openCase(c.id);});
+$('#new-case').onsubmit=run(async()=>{const c=await api('/cases',{method:'POST',body:{title:$('#case-title').value}});$('#case-title').value='';await openCase(c.id);});
 $('#case-list').onchange=run(async()=>{ensureSaved();if($('#case-list').value)await openCase($('#case-list').value);else $('#case-content').hidden=true;});
-$('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;await listCases();if(current)await openCase(current.id);});
-$('#save-checks').onclick=run(async()=>{if(!Object.keys(pending).length)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage:current.stage,answers:pending}});pending={};render();await extras();message('Отметки сохранены на сервере.');});
+$('#refresh').onclick=run(async()=>{if(Object.keys(pending).length&&!confirm('Отменить несохранённые отметки и загрузить карточку с сервера?'))return;if(current)await openCase(current.id);else await listCases();});
+$('#save-checks').onclick=run(async()=>{if(!Object.keys(pending).length)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage:current.stage,answers:pending}});pending={};await extras();render();message('Отметки сохранены на сервере.');});
 for(const button of document.querySelectorAll('[data-phase]'))button.onclick=run(async()=>{ensureSaved();const stage=Number(button.dataset.phase);if(stage===current.stage)return;current=await api('/cases/'+current.id,{method:'PUT',body:{revision:current.revision,stage,answers:{}}});render();await extras();});
 $('#decision-form').onsubmit=run(async()=>{ensureSaved();current=await api(`/cases/${current.id}/decision`,{method:'POST',body:{revision:current.revision,value:$('#workspace-decision').value,reason:$('#reason').value}});render();await extras();});
 $('#upload-form').onsubmit=run(async()=>{ensureSaved();const data=new FormData();data.append('file',$('#document').files[0]);await api(`/cases/${current.id}/documents`,{method:'POST',body:data});$('#document').value='';await openCase(current.id);message('Документ зашифрован и сохранён.');});
@@ -132,10 +164,13 @@ $('#report-text').onclick=run(async()=>{
 window.addEventListener('beforeunload',event=>{if(Object.keys(pending).length){event.preventDefault();event.returnValue='';}});
 function mode(name){
   message('');
-  for(const id of ['login','register','verify'])$('#'+id+'-form').hidden=id!==name;
+  const emailMode=['login','register'].includes(name);
+  $('#methods').hidden=$('#tabs').hidden=!emailMode||!registration;
+  $('#other').hidden=emailMode||name==='verify';
+  for(const id of ['login','register','verify','phone','sms'])$('#'+id+'-form').hidden=id!==name;
   $('#signin').setAttribute('aria-pressed',name==='login');
   $('#signup').setAttribute('aria-pressed',name!=='login');
-  $('#title').textContent={login:'Вход в кабинет',register:'Создать аккаунт',verify:'Проверьте почту'}[name];
+  $('#title').textContent={login:registration?'Вход и регистрация':'Вход в кабинет',register:'Вход и регистрация',verify:'Проверьте почту',phone:'Вход по телефону',sms:'Проверьте SMS'}[name];
   $('#otp').value='';$('#password').value='';$('#new-password').value='';
 }
 $('#signin').onclick=()=>mode('login');
@@ -164,14 +199,49 @@ $('#verify-form').onsubmit=run(async()=>{
   me=await api('/login',{method:'POST',body:{username:email,password}});
   await enter();
 });
+let registration=false;
+const query=new URLSearchParams(location.search);
+const flow=query.get('flow'), verifier=query.get('neon_auth_session_verifier');
+if(location.search)history.replaceState(null,'',location.pathname);
+for(const provider of ['google','apple']){
+  $('#'+provider).onclick=run(async()=>{
+    message('Переходим к провайдеру…');
+    const result=await api('/social/start/'+provider,{method:'POST'});
+    location.assign(result.url);
+  });
+}
+$('#phone-start').onclick=()=>mode('phone');
+$('#other').onclick=()=>mode('login');
+let phone;
+$('#phone-form').onsubmit=run(async()=>{
+  phone=$('#phone').value.replace(/[^+0-9]/g,'');
+  message('Отправляем SMS…');
+  await api('/phone/send',{method:'POST',body:{phone}});
+  $('#sms').value='';
+  mode('sms');
+});
+$('#sms-form').onsubmit=run(async()=>{
+  me=await api('/phone/confirm',{method:'POST',body:{phone,code:$('#sms').value}});
+  $('#sms').value='';
+  await enter();
+});
 mode('login');
 message('Открываем кабинет…');
 $('#login-panel').inert=true;
 try{
   const features=await api('/features');
-  $('#tabs').hidden=!features.registration;
-  if(features.registration&&location.hash==='#register')mode('register');
-  me=await api('/me');await enter();
+  registration=features.registration;
+  const missing=[];
+  for(const [id,key,label] of [['phone-start','phone','Телефон'],['google','google','Google'],['apple','apple','Apple']]){
+    $('#'+id).disabled=!features.providers?.[key];
+    if($('#'+id).disabled)missing.push(label);
+  }
+  $('#availability').textContent=missing.length?'Пока недоступно · '+missing.join(', '):'';
+  mode(registration&&location.hash==='#register'?'register':'login');
+  message('Проверяем вход…');
+  if(query.has('error') || (flow&&!verifier))throw new Error('Вход отменён. Выберите способ входа ещё раз.');
+  me=flow&&verifier?await api('/social/finish',{method:'POST',body:{flow,verifier}}):await api('/me');
+  await enter();
 }catch(e){
   const guest=e.message==='Войдите в кабинет.';
   message(guest ? '' : e.message);

@@ -21,6 +21,7 @@ from .main import GROUPS, RULES, Screening, evaluate
 from .security import check_password, digest, hash_password
 from .storage import attempts, cases, connect, documents, events, sessions, users
 from .registration import identifier, install
+from .providers import install_providers, options
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
@@ -100,6 +101,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
     dummy_password = hash_password(secrets.token_urlsafe(32))
     if public_origin:
         install(app, engine, encryption_key, public_origin)
+        install_providers(app, engine, encryption_key, public_origin, secure)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_input(request, exc):
@@ -107,7 +109,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
 
     @app.get('/api/features')
     def features():
-        return {'registration':bool(public_origin)}
+        return {'registration':bool(public_origin), 'providers':options() if public_origin else {}}
 
     @app.middleware('http')
     async def security_headers(request, call_next):
@@ -213,11 +215,19 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
 
     @app.get('/api/cases')
     def list_cases(user=Depends(authenticated)):
-        query = select(cases).order_by(cases.c.created_at.desc())
+        latest = (select(events.c.payload).where(events.c.case_id == cases.c.id)
+                  .order_by(events.c.sequence.desc()).limit(1).scalar_subquery())
+        query = select(cases, latest.label('last_event'))
         if user['role'] == 'analyst':
             query = query.where(cases.c.owner == user['id'])
         with engine.connect() as conn:
-            return [present(row) for row in conn.execute(query.limit(200)).mappings()]
+            rows = []
+            for row in conn.execute(query).mappings():
+                card = dict(row)
+                event = json.loads(card.pop('last_event') or '{}')
+                card['updated_at'] = event.get('at', card['created_at'])
+                rows.append(card)
+            return [present(row) for row in sorted(rows, key=lambda c: c['updated_at'], reverse=True)[:200]]
 
     @app.post('/api/cases', status_code=201)
     def new_case(body: NewCase, user=Depends(authenticated)):

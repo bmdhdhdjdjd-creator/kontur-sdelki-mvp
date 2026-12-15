@@ -1,3 +1,4 @@
+import {decorate,entry} from './controls.js';
 import {assess, labels, outcomes, decisionError} from './engine.js';
 
 const $ = selector => document.querySelector(selector);
@@ -35,6 +36,9 @@ try {
 } catch {
   // Private browsing or unavailable storage still permits an in-memory session.
 }
+state.number ??= 1;
+state.archive ??= [];
+const code = card => 'КС-' + String(card.number).padStart(3,'0');
 function persist() {
   try { localStorage.setItem(storageKey, JSON.stringify(state)); } catch {}
 }
@@ -100,6 +104,7 @@ function renderRules() {
     refresh();
     select.onchange = () => { selectValue(rule, select.value); refresh(); };
     container.append(fragment);
+    decorate(select,rule.label);
   }
 }
 function renderSummary() {
@@ -120,14 +125,29 @@ function renderSummary() {
   $('#decision').querySelector('[value="continue"]').disabled = result.type !== 'continue';
   $('#decision-state').textContent = decision ? decisions[decision.value] + ' · ' + format(decision.date) : '';
   $('#save').disabled = !$('#decision').value;
-  const journal = $('#journal-list');
+  $('#deal-title').textContent='Демонстрация · '+code(state);
+  const journal=$('#journal-list');
   journal.replaceChildren();
-  if (!state.journal.length) addItem(journal, 'Действий пока нет.');
-  for (const entry of state.journal) {
-    addItem(journal, format(entry.date) + ' · ' + phases[entry.stage][0] + ' · ' + entry.text);
+  const cards=state.journal.length?[state,...state.archive]:state.archive;
+  $('#journal-count').textContent='('+cards.length+')';
+  $('#erase-history').hidden=!state.archive.length;
+  if(!cards.length)journal.textContent='Здесь появятся карточки после первой отметки.';
+  for(const card of cards){
+    const item=document.createElement('details');
+    const head=document.createElement('summary');
+    const history=document.createElement('ol');
+    const outcome=assess(rules,card.answers,card.stage);
+    const decision=card.decisions[card.stage];
+    head.append(entry(code(card)+' · '+(card.title||'Своя проверка')+(card===state?' · открыта':''),
+      format(card.journal[0].date),phases[card.stage][0],outcome.checked+' из '+outcome.eligible.length,
+      decision?decisions[decision.value]:outcomes[outcome.type][0]));
+    for(const event of card.journal)addItem(history, format(event.date)+' · '+phases[event.stage][0]+' · '+event.text);
+    item.append(head,history);
+    journal.append(item);
   }
-  $('#journal-count').textContent = state.journal.length ? '(' + state.journal.length + ')' : '';
 }
+$('#erase-history').onclick=()=>{state.archive=[];persist();renderSummary();};
+document.querySelector('a[href="#journal"]').onclick=()=>{$('#journal').open=true;};
 function render() {
   renderStage();
   renderGroups();
@@ -135,7 +155,11 @@ function render() {
   renderSummary();
 }
 function loadScenario(id) {
-  state = initial();
+  const {archive, ...previous}=state;
+  const reviewed=previous.journal.length>0;
+  state={...initial(),number:previous.number+Number(reviewed),
+    archive:reviewed?[previous,...archive].slice(0,50):archive,
+    title:id==='blank'?'Своя проверка':$('#scenario').selectedOptions[0].text};
   activeGroup = id === 'representative' ? 'owner' : id === 'payment' ? 'payment' : 'property';
   state.stage = id === 'payment' ? 2 : 0;
   if (id !== 'blank') {
@@ -161,8 +185,9 @@ for (const button of document.querySelectorAll('[data-stage]')) {
       for (const answer of Object.values(state.answers)) answer.phase = -1;
       state.decisions = {};
     }
+    if (state.stage===nextStage) return;
     state.stage = nextStage;
-    persist();
+    log('Переход на этап «'+phases[nextStage][0]+'»');
     render();
   };
 }
@@ -190,7 +215,7 @@ $('#export').onclick = () => {
   const result = assess(rules, state.answers, state.stage);
   const decision = state.decisions[state.stage];
   const lines = [
-    'КОНТУР СДЕЛКИ · УЧЕБНОЕ ЗАКЛЮЧЕНИЕ КС-001',
+    'КОНТУР СДЕЛКИ · УЧЕБНОЕ ЗАКЛЮЧЕНИЕ '+code(state),
     'Этап: ' + phases[state.stage][0],
     'Сформировано: ' + format(now()),
     'Результат: ' + outcomes[result.type][0],

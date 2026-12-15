@@ -16,17 +16,17 @@
 <script src="./navigation.js"></script>
 <title>Контур сделки — предварительная проверка</title>
 <link rel="stylesheet" href="./style.css?v=6">
-<script type="module" src="./app.js?v=2"></script>
+<script type="module" src="./app.js?v=3"></script>
 <link rel="stylesheet" href="./refresh.css?v=3">
-<link rel="stylesheet" href="./lower.css?v=3"></head>
+<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css"></head>
 <body>
 <div class="hero">
   <header class="wrap top-in">
     <a class="brand" href="./"><img class="brand-icon" src="./icon.svg" width="38" height="38" alt="">Контур сделки</a>
     <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал</a></nav>
     <div class="account-actions">
-      <a class="cabinet-link" href="./cabinet">Войти в кабинет</a>
-      <a class="signup" href="./cabinet#register">Создать аккаунт</a>
+      <a class="cabinet-link" href="./cabinet">Вход и регистрация</a>
+
     </div>
   </header>
   <div class="wrap intro">
@@ -50,7 +50,7 @@
     </button>
   </div>
   <section class="assessment-head" aria-labelledby="assessment-title">
-    <div><h2 id="assessment-title">Карточка сделки</h2><p>Демонстрация · КС-001</p></div>
+    <div><h2 id="assessment-title">Карточка сделки</h2><p id="deal-title">Демонстрация · КС-001</p></div>
     <div class="scenario"><label for="scenario">Учебный сценарий</label><select id="scenario"><option value="blank">Пустая карточка</option><option value="typical">Типовая продажа</option><option value="representative">Продажа по доверенности</option><option value="payment">Смена получателя денег</option></select><button id="load" type="button">Загрузить пример</button></div>
   </section>
   <div class="grid">
@@ -85,7 +85,7 @@
       </section>
     </aside>
   </div>
-  <details class="panel journal" id="journal"><summary>Журнал действий <span id="journal-count"></span></summary><ol id="journal-list"></ol></details>
+  <details class="panel journal" id="journal"><summary>Журнал сделок <span id="journal-count"></span></summary><div class="deals" id="journal-list"></div><button id="erase-history" hidden>Очистить архив</button></details>
   <p class="demo-note">Учебные данные хранятся в этом браузере. Используйте только вымышленные сведения.</p>
 </main>
 <section class="fraud" id="fraud" aria-labelledby="fraud-title">
@@ -164,7 +164,7 @@
   <p class="draft-note">Раздел в разработке. Текст политики предварительный и требует доработки.</p>
   <button>Закрыть</button>
 </dialog>
-<script type="module" src="./lower.js?v=2"></script>
+<script type="module" src="./lower.js?v=3"></script>
 <template id="rule-template"><article class="rule"><div><h3></h3><p class="source"></p><p class="checked-at"></p></div><div><label class="sr"></label><select></select></div></article></template>
 </body>
 </html>
