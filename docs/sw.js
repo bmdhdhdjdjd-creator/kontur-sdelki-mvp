@@ -1,16 +1,21 @@
 // Only static, public files can be served offline. Never cache cabinet or API requests.
 const prefix = 'kontur-public-';
-const version = prefix + '4';
+const version = prefix + '5';
 const urls = new Set([
   './', './index.html', './news.html', './style.css?v=6', './refresh.css?v=3',
-  './lower.css?v=3', './news.css?v=3', './app.js?v=4', './navigation.js', './engine.js', './controls.js?v=4', './controls.css?v=4', './advisor.js', './draft-store.js', './access.js', './access.css', './lower.js?v=4',
+  './lower.css?v=3', './news.css?v=3', './app.js?v=4', './navigation.js', './engine.js', './controls.js?v=4', './controls.css?v=4', './advisor.js', './draft-store.js', './access.js', './access.css', './lower.js?v=5', './pwa.js',
   './photo-2454687.jpg', './photo-8815849.jpg', './photo-8036579.jpg',
   './rules.json', './transaction-hero.webp', './app.webmanifest', './icon.svg',
   './icon-180.png', './icon-192.png', './icon-512.png'
 ].map(path => new URL(path, self.registration.scope).href));
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(version).then(cache => cache.addAll([...urls])));
+  event.waitUntil((async () => {
+    const cache = await caches.open(version);
+    await cache.addAll([...urls].map(url => new Request(url, {cache: 'reload'})));
+    // Switch only after all public assets are ready. Leave open forms untouched.
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener('activate', event => {
   event.waitUntil((async () => {

@@ -52,9 +52,3 @@ for (const button of document.querySelectorAll('[data-info]')) {
   });
   dialog.querySelector('button').addEventListener('click', () => dialog.close());
 }
-
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
-    console.warn('Автономная версия недоступна');
-  });
-}
