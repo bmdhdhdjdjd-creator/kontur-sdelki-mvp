@@ -1,6 +1,6 @@
 // Only static, public files can be served offline. Never cache cabinet or API requests.
 const prefix = 'kontur-public-';
-const version = prefix + '9';
+const version = prefix + '10';
 const urls = new Set([
   './', './index.html', './news.html', './style.css?v=6', './refresh.css?v=3',
   './lower.css?v=3', './news.css?v=3', './app.js?v=5', './navigation.js', './engine.js', './controls.js?v=4', './controls.css?v=4', './advisor.js', './draft-store.js', './access.js', './access.css', './lower.js?v=6', './landing.css?v=2', './pwa.js',

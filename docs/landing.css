@@ -4,8 +4,7 @@ body{--accent:#175a83;--ink:#152c46}
 .wordmark{display:flex;align-items:center;gap:12px;font-size:clamp(22px,2.1vw,28px);font-weight:650;letter-spacing:-.03em;margin-right:auto;white-space:nowrap}
 .wordmark img{border-radius:10px;box-shadow:0 0 0 1px #ffffff44}
 .hero .top-in .cabinet-link,.hero .vision,.jump summary{display:grid;place-items:center;background:none;color:white;min-height:44px;border:none;padding:0;font-size:17px;font-weight:600}
-.hero .outline-action{border-radius:24px;border:1px solid #ffffff99;padding:10px 20px;font-weight:600}
-.hero .outline-action:hover,.hero .vision:hover,.jump summary:hover{background:#ffffff20}
+.hero .vision:hover,.jump summary:hover{background:#ffffff20}
 .hero .cabinet-link:hover{text-decoration:underline;text-underline-offset:5px}
 .hero .vision,.jump summary{border-radius:12px;min-width:40px}
 .jump{position:relative;z-index:10}
@@ -58,7 +57,7 @@ body{--accent:#175a83;--ink:#152c46}
 .site-bottom nav div :is(a,button):is(:hover,:focus-visible,:active),.hero .jump nav a:is(:hover,:focus-visible,:active){background:#e6f1fb;color:#104d79;text-decoration:underline;text-underline-offset:4px}
 .hero :focus-visible{outline-color:white}
 .hero .jump a:focus-visible{outline-color:#125174}
-@media(max-width:850px){.hero .outline-action{display:none}.site-bottom nav{grid-template-columns:1fr 1fr}}
+@media(max-width:850px){.site-bottom nav{grid-template-columns:1fr 1fr}}
 @media(max-width:680px){
   .hero{background-position:68% center;background-image:linear-gradient(100deg,#0c233bf5,#0c233bb0),url("./transaction-hero.webp")}
   .hero .top-in{gap:6px;min-height:64px;padding-block:10px}
