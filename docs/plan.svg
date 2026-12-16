@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 500 380" fill="none" stroke-linejoin="round">
+ <defs>
+  <pattern id="mesh" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 20V0H20" stroke="#72aee4" stroke-opacity=".25"/></pattern>
+  <pattern id="tile" width="12" height="12" patternUnits="userSpaceOnUse"><path d="M0 12V0H12" stroke="#87cbff" stroke-opacity=".6"/></pattern>
+ </defs>
+ <rect width="500" height="380" fill="url(#mesh)"/>
+ <path stroke="#81c1ee" stroke-dasharray="4 6" d="M40 15V365M460 15V365M15 40H485M15 340H485M270 15V365"/>
+ <path fill="#1a4267" d="M40 40H460V340H40Z"/>
+ <path fill="#226292" d="M270 40H460V225H270Z"/>
+ <path fill="url(#tile)" d="M40 225H170V340H40Z"/>
+ <g stroke="#9ed4ff" stroke-width="1.7">
+  <path d="M40 40H460V340H40ZM46 46H454V334H46Z"/>
+  <path d="M170 278a53 53 0 0 1-53-53h53M202 225a53 53 0 0 0 53-53v53M286 225a53 53 0 0 1 53 53v-53M202 340a53 53 0 0 1 53-53v53"/>
+  <rect x="54" y="58" width="65" height="149" rx="7"/>
+  <path d="M54 107H119M54 157H119M68 58V207"/>
+  <rect x="148" y="105" width="55" height="55" rx="24"/>
+  <rect x="246" y="70" width="14" height="85"/>
+  <path d="M280 50H450V98H280ZM365 50V98M280 50L365 98 450 50M280 98L365 50 450 98"/>
+  <rect x="350" y="123" width="102" height="86" rx="3"/>
+  <path d="M415 123V209M424 131H446V162H424ZM424 171H446V201H424Z"/>
+  <rect x="51" y="237" width="44" height="92" rx="4" fill="#20476b"/>
+  <rect x="57" y="242" width="32" height="82" rx="15"/>
+  <rect x="116" y="293" width="47" height="36" rx="3" fill="#20476b"/>
+  <ellipse cx="139" cy="311" rx="17" ry="11"/>
+ </g>
+ <path stroke="#e4f4ff" stroke-width="8" d="M40 118V40H122M209 40H322M404 40H460V340H255M202 340H40V185M270 40V225M40 225H202M255 225H286M339 225H460M170 225V172M170 278V340"/>
+ <g stroke="#8bceff"><path d="M40 20H460M20 40V340M35 25L45 15M455 25L465 15M15 45L25 35M15 345L25 335"/></g>
+ <g fill="#78e2c8" stroke="#173954" stroke-width="3"><circle cx="143" cy="92" r="6"/><circle cx="310" cy="137" r="6"/></g>
+</svg>

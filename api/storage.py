@@ -38,3 +38,15 @@ push_devices = Table('push_devices', metadata,
 push_codes = Table('push_codes',metadata,
     Column('account',String(80),primary_key=True),Column('proof',String(64),nullable=False),
     Column('expires',Integer,nullable=False),Column('tries',Integer,nullable=False))
+
+factors = Table('account_factors', metadata,
+    Column('account', String(36), primary_key=True),
+    Column('secret', Text, nullable=False),
+    Column('counter', Integer, nullable=False),
+    Column('verified_session', String(64), nullable=False))
+
+drafts = Table('draft_history', metadata,
+    Column('case_id', String(36), primary_key=True),
+    Column('digest', String(64), primary_key=True),
+    Column('created_at', String(40), nullable=False),
+    Column('payload', Text, nullable=False))

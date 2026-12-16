@@ -1,0 +1,6 @@
+.stage-bar button[data-stage] span{display:block;font-size:clamp(.71rem,1vw,.86rem);line-height:1.35}
+#stage-help .primary{margin-top:.6rem;display:block}
+.risk-reason{width:min(420px,92vw);padding:1.5rem;border:none;border-radius:20px;color:inherit;background:Canvas}
+.risk-reason textarea{width:100%;margin:1rem 0;padding:.75rem;min-height:7rem;border:1px solid #829ab1;border-radius:10px}
+.risk-reason::backdrop{background:#10203980}
+.risk-reason button+button{margin-inline-start:.75rem}

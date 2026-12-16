@@ -16,13 +16,20 @@ export function decisionError(value, outcome, reason) {
   return '';
 }
 
+export function fresh(answer, stage, now = Date.now()) {
+  if (answer?.phase !== stage) return false;
+  if (!answer.date) return false;
+  const elapsed = now - Date.parse(answer.date);
+  return elapsed >= 0 && elapsed < 86400000;
+}
+
 export function assess(rules, answers, stage) {
   const eligible = rules.filter(rule => rule.stage <= stage);
-  const signals = eligible.filter(rule => answers[rule.id]?.value === 'risk')
+  const signals = rules.filter(rule => answers[rule.id]?.value === 'risk')
     .sort((a, b) => Number(b.critical) - Number(a.critical));
   const missing = eligible.filter(rule => {
     const answer = answers[rule.id];
-    if (answer?.phase !== stage) return true;
+    if (!fresh(answer,stage)) return true;
     const value = answer?.value;
     return value !== 'ok' && value !== 'risk' && !(value === 'na' && rule.allow_na);
   });

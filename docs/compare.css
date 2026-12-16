@@ -1,0 +1,16 @@
+#compare {min-width:0;overflow-wrap:anywhere;line-height:1.45}
+#compare:not(:empty){padding-top:12px}
+#compare p,#compare span,#compare summary{font-size:14px}
+#compare small,#compare span,#compare strong,#compare label{display:block}
+#compare small {font-size:12px}
+#compare summary{cursor:pointer;min-height:32px;font-weight:600;padding:6px 0}
+#compare select,#compare input,#compare button{display:block;width:100%;max-width:100%;min-width:0;margin:6px 0 10px;font-size:16px}
+#compare button{background:#144b78;color:white;border:none;border-radius:9px;padding:10px;white-space:normal}
+.cmp-pair,.cmp-row{display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cmp-pair section{border:1px solid #94abc0;border-radius:12px;padding:12px;min-width:0}
+.cmp-row{border-bottom:1px solid #94abc0;padding:12px 0;font-size:14px}
+.cmp-row>div:first-child{grid-column:1/-1;display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cmp-row .same,.cmp-row .diff{border-radius:5px;padding:3px 8px;background:#dff6ec;color:#125239;font-weight:600}
+.cmp-row .diff{background:#fff0d7;color:#793c00}
+@media(max-width:680px){.cmp-pair{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:1200px){.cmp-row{grid-template-columns:repeat(3,minmax(0,1fr))}.cmp-row>div:first-child{grid-column:auto;align-content:start}}

@@ -99,3 +99,7 @@ API предназначен для локальных испытаний с в�
 Docker-образ содержит модель. Для запуска вне Docker задайте KONTUR_COMPLETION (путь к llama-completion) и KONTUR_GGUF (путь к весам Qwen3-0.6B Q6_K в формате GGUF) до старта сервера. Для проверки выполните `npx playwright test generation.spec.js` при настроенном локальном окружении. Если задан KONTUR_EXAMPLES, тест сохраняет три учебных отчёта в этот каталог.
 
 Поддержка в Telegram отвечает на типовые вопросы в личном чате. Для подключения задайте KONTUR_TG_WEBHOOK_SECRET и зарегистрируйте HTTPS webhook /api/telegram/support с тем же secret_token. Бот не запрашивает документы и не читает карточки.
+
+## Аналитический кабинет
+
+[Запуск, аудит, тестирование, резервное копирование и ограничения](docs/MODERNIZATION.md) · [Этапы и правила](docs/SCREENING.md)

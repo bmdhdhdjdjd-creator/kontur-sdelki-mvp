@@ -5,7 +5,7 @@ ADD --checksum=sha256:1c15a88244c9e852516e5ba0e394fc97f2182f1f2757413fb99fe6a921
 RUN chmod 444 /opt/model/qwen.gguf
 
 FROM python:3.14-slim-trixie
-RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libcurl4t64 && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 libcurl4t64 fonts-dejavu-core && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
 COPY api/requirements.txt api/requirements.txt
 RUN pip install --no-cache-dir -r api/requirements.txt && useradd --create-home --uid 10001 kontur

@@ -92,11 +92,11 @@ def test_stage_requires_new_confirmations_preserving_risk(env):
     url = '/api/cases/' + case['id']
     r = c.put(url, json={'revision': 0, 'stage': 0, 'answers': {'authority': 'risk'}})
     r = c.put(url, json={'revision': 1, 'stage': 1, 'answers': {}})
-    assert r.status_code == 200
-    result = r.json()['assessment']
+    assert r.status_code == 422
+    result = c.get(url).json()['assessment']
     assert result['outcome'] == 'pause'
-    assert result['checked'] == 0
-    assert 'authority' in result['missing']
+    assert result['checked'] == 1
+    assert result['signals'][0]['id'] == 'authority'
 
 
 def test_document_encryption_access_and_audit(env):
@@ -252,3 +252,93 @@ def test_local_draft_revision_privacy_and_access(env, monkeypatch):
     assert c.put(url,json={'revision':rev,'stage':0,'answers':{'title':'risk'}}).status_code==200
     assert c.post(endpoint).status_code==409
     assert c.get(url+'/report').json()['draft'] is None
+
+
+def test_transition_cannot_submit_fresh_answers_or_silently_clear_risks(env):
+    from api.main import RULES
+    c = login(env)
+    url = '/api/cases/' + new_case(c)['id']
+    answers = {k:'ok' for k,v in RULES.items() if v['stage']==0}
+
+    def put(revision,stage,values,**extra):
+        return c.put(url,json=dict(revision=revision,stage=stage,answers=values,**extra))
+
+    assert put(0,1,answers).status_code == 422
+    assert put(0,2,{}).status_code == 422
+    assert put(0,1,{}).status_code == 422
+    assert put(0,0,{**answers,'authority':'risk'}).status_code == 200
+    assert put(1,0,answers).status_code == 422
+    assert put(1,0,{'authority':'unknown'},resolution='Сигнал оставили без проверки').status_code == 422
+    assert put(1,0,answers,resolution='Сверили полномочия с оригиналом').status_code == 200
+    assert put(2,1,answers).status_code == 422
+    card=put(2,1,{}).json()
+    assert card['assessment']['checked']==0
+    assert card['stages'][0]['status']=='complete'
+    assert card['stages'][1]['status']=='stale'
+    assert card['history'][1]['outcome']=='pause'
+    assert c.get(url+'/audit').json()['valid']
+
+
+def test_profile_is_encrypted_scoped_and_invalidates_verdict(env):
+    from api.storage import metadata
+    from sqlalchemy import select
+    c=login(env)
+    url='/api/cases/'+new_case(c)['id']
+    assert c.post(url+'/decision',json=dict(revision=0,value='pause',reason='Не заполнены поля')).status_code==200
+    item=dict(date='2021-01-01',kind='Дарение',source='Учебный договор')
+    data=dict(revision=1,profile=dict(address='Тестовая 345'),timeline=[item])
+    assert login(env,'other').put(url+'/profile',json=data).status_code==404
+    item['document_id']=' чужая ссылка'
+    assert c.put(url+'/profile',json=data).status_code==422
+    item['document_id']=''
+    card=c.put(url+'/profile',json=data).json()
+    assert card['decision'] is None
+    assert card['history'][1]['decision']['value']=='pause'
+    assert c.get(url+'/report').json()['profile']['address']=='Тестовая 345'
+    assert c.get(url).json()['timeline'][0]['kind']=='Дарение'
+    assert c.put(url+'/profile',json=data).status_code==409
+    with env.state.engine.connect() as db:
+        assert 'Тестовая' not in db.scalar(select(metadata.tables['case_profiles'].c.payload))
+
+
+def test_timestamp_expiry_requires_new_checks(env,monkeypatch):
+    from api.main import RULES
+    from api import progress
+    from datetime import datetime, timedelta
+
+    class Later(datetime):
+        @classmethod
+        def now(cls,tz):
+            return datetime.now(tz)+timedelta(days=2)
+
+    c=login(env)
+    url='/api/cases/'+new_case(c)['id']
+    answers={k:'ok' for k,v in RULES.items() if v['stage']==0}
+    assert c.put(url,json=dict(revision=0,stage=0,answers=answers)).status_code==200
+    monkeypatch.setattr(progress,'datetime',Later)
+    card=c.get(url).json()
+    assert card['assessment']['outcome']=='incomplete'
+    assert card['stages'][0]['status']=='stale'
+    assert c.put(url,json=dict(revision=1,stage=1,answers={})).status_code==422
+
+
+def test_pause_survives_edits_until_new_specialist_decision(env):
+    from api.main import RULES
+    specialist=login(env)
+    analyst=login(env,'analyst')
+    url='/api/cases/'+new_case(analyst)['id']
+    assert specialist.post(url+'/decision',json=dict(revision=0,value='pause',reason='Нужно уточнить получателя')).status_code==200
+    answers={k:'ok' for k,v in RULES.items() if v['stage']==0}
+    card=analyst.put(url,json=dict(revision=1,stage=0,answers=answers)).json()
+    assert card['hold'] and not card['decision']
+    assert analyst.put(url,json=dict(revision=2,stage=1,answers={})).status_code==422
+    assert specialist.post(url+'/decision',json=dict(revision=2,value='continue',reason='Получатель подтверждён')).status_code==200
+    assert analyst.put(url,json=dict(revision=3,stage=1,answers={})).status_code==200
+
+
+def test_rule_catalog_shares_version_and_validity(env):
+    data = login(env).get('/api/rules').json()
+    rules = [r for g in data['groups'] for r in g['rules']]
+    assert len({r['id'] for r in rules}) == 24
+    assert all(r['max_age_hours']==24 and r['version']==data['version'] for r in rules)
+    assert all(r['category']==g['id'] for g in data['groups'] for r in g['rules'])

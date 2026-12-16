@@ -14,16 +14,18 @@ from fastapi import Depends, FastAPI, HTTPException, Request, Response, UploadFi
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
-from sqlalchemy import delete, insert, select, update, text
-from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy import func, delete, insert, select, update, text
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from starlette.concurrency import run_in_threadpool
-from . import generation
+from . import generation, progress
+from .corrections import install_corrections, enrich_docs
+from .sources import SOURCES
 from .support import install_support
 from .expert import analyze, analysis_path, conclude
-from .main import GROUPS, RULES, Screening, evaluate
+from .main import GROUPS, RULES, RULE_VERSION, Screening, evaluate
 from .security import check_password, digest, hash_password
-from .storage import attempts, cases, connect, documents, events, sessions, users
+from .storage import drafts, attempts, cases, connect, documents, events, sessions, users
 from .registration import identifier, install
 from .providers import install_providers, options
 from .push import public_key, install_push
@@ -31,12 +33,6 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 ROOT = Path(__file__).resolve().parents[1]
-RULE_VERSION = hashlib.sha256((ROOT/'docs/rules.json').read_bytes()).hexdigest()
-SOURCES = [
-    {'id': key, 'name': name, 'status': 'not_connected', 'detail': 'Доступ не предоставлен. Автоматическая проверка не выполнялась.'}
-    for key, name in [('egrn','Росреестр / ЕГРН'), ('fssp','ФССП'), ('bankruptcy','ЕФРСБ / Федресурс'),
-                      ('courts','Судебные источники'), ('notary','Нотариальные доверенности'), ('identity','Проверка личности')]
-]
 
 def now():
     return datetime.now(timezone.utc).isoformat()
@@ -61,6 +57,7 @@ class NewCase(Model):
     title: str = Field(min_length=1, max_length=160)
 
 class CaseUpdate(Screening):
+    resolution: str = Field(default='', max_length=2000)
     revision: int = Field(strict=True, ge=0)
 
 class Decision(Model):
@@ -69,29 +66,23 @@ class Decision(Model):
     reason: str = Field(min_length=10, max_length=2000)
 
 def assessment_for(row):
-    answers = json.loads(row['answers'])
-    values = {k: a['value'] for k, a in answers.items() if RULES[k]['stage'] <= row['stage'] and
-              (a['phase'] == row['stage'] or a['value'] == 'risk')}
-    result = evaluate(Screening(stage=row['stage'], answers=values))
-    missing = [k for k, rule in RULES.items() if rule['stage'] <= row['stage'] and
-               (k not in answers or answers[k]['phase'] != row['stage'] or answers[k]['value'] == 'unknown')]
-    result['missing'] = missing
-    result['checked'] = result['total'] - len(missing)
-    if missing and result['outcome'] == 'continue':
-        result['outcome'] = 'incomplete'
-    result['rules_version'] = RULE_VERSION
-    result['source_mode'] = 'manual'
-    return result
+    return progress.assessment_for(row, RULE_VERSION)
 
 def present(row):
+    result = assessment_for(row)
+    decision = json.loads(row['decision']) if row['decision'] else None
+    # A previous clearance remains in the audit trail, but must not be shown as current.
+    if decision and decision['value']=='continue' and result['outcome']!='continue':
+        decision = None
     return {**dict(row), 'answers': json.loads(row['answers']),
-            'decision': json.loads(row['decision']) if row['decision'] else None,
-            'assessment': assessment_for(row)}
+            'decision': decision, 'assessment': result}
 
 def append_event(conn, row, user, action, detail):
     last = conn.execute(select(events).where(events.c.case_id == row['id']).order_by(events.c.sequence.desc()).limit(1)).mappings().first()
     previous = last['digest'] if last else '0'*64
-    payload = encoded({'at': now(), 'actor': user['username'], 'action': action, 'detail': detail,
+    current = conn.execute(select(cases).where(cases.c.id==row['id'])).mappings().one()
+    summary = {} if action=='document_downloaded' else {'snapshot':progress.snapshot(present(current))}
+    payload = encoded({**summary, 'at': now(), 'actor': user['username'], 'action': action, 'detail': detail,
                        'rules_version': RULE_VERSION, 'revision': row['revision']})
     conn.execute(insert(events).values(id=str(uuid4()), case_id=row['id'], sequence=last['sequence']+1 if last else 1,
         payload=payload, previous=previous, digest=digest(previous+payload)))
@@ -139,7 +130,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
             response.headers['Strict-Transport-Security'] = 'max-age=31536000'
         return response
 
-    def authenticated(request: Request):
+    def session_user(request: Request):
         token = request.cookies.get('kontur_session', '')
         with engine.connect() as conn:
             session = conn.execute(select(sessions).where(sessions.c.id == digest(token))).mappings().first()
@@ -152,6 +143,8 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
             raise HTTPException(403, 'Обновите страницу: защитный токен недействителен.')
         return {**dict(user), 'csrf': session['csrf']}
 
+    from .second_factor import protect
+    authenticated = protect(app,engine,cipher,session_user)
     if public_origin:
         install_push(app, engine, encryption_key, authenticated, phone_name, provider_session, secure)
 
@@ -160,6 +153,22 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         if not row or (row['owner'] != user['id'] and user['role'] not in ('reviewer', 'admin')):
             raise HTTPException(404, 'Карточка не найдена.')
         return row
+
+    def details(conn, row):
+        card = present(row)
+        sealed = conn.scalar(select(progress.profiles.c.payload).where(progress.profiles.c.case_id==row['id']))
+        try:
+            profile = json.loads(cipher.decrypt(sealed.encode())) if sealed else {'profile':{},'timeline':[]}
+        except (InvalidToken, ValueError):
+            raise HTTPException(503,'Сведения об объекте повреждены.')
+        if profile.get('id',row['id'])!=row['id']:
+            raise HTTPException(503,'Сведения об объекте не соответствуют карточке.')
+        entries = conn.scalars(select(events.c.payload).where(events.c.case_id==row['id']).order_by(events.c.sequence))
+        return {**card, **profile, **progress.stage_history(card, map(json.loads,entries))}
+
+    def document_alerts(conn, card):
+        docs = conn.execute(select(documents).where(documents.c.case_id==card['id'])).mappings().all()
+        return conclude(card,enrich_docs(conn,docs,vault,cipher),vault,cipher)['alerts']
 
     def claim_revision(conn, row, revision):
         changed = conn.execute(update(cases).where(cases.c.id == row['id'], cases.c.revision == revision).values(revision=revision+1))
@@ -209,7 +218,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         return {k: user[k] for k in ('username', 'role', 'csrf')}
 
     @app.post('/api/logout')
-    def logout(request: Request, response: Response, user=Depends(authenticated)):
+    def logout(request: Request, response: Response, user=Depends(session_user)):
         with engine.begin() as conn:
             conn.execute(delete(sessions).where(sessions.c.id == digest(request.cookies.get('kontur_session', ''))))
         response.delete_cookie('kontur_session')
@@ -227,7 +236,9 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
     def list_cases(user=Depends(authenticated)):
         latest = (select(events.c.payload).where(events.c.case_id == cases.c.id)
                   .order_by(events.c.sequence.desc()).limit(1).scalar_subquery())
-        query = select(cases, latest.label('last_event'))
+        count = select(func.count()).select_from(documents).where(documents.c.case_id==cases.c.id).scalar_subquery()
+        generated = select(func.count()).select_from(drafts).where(drafts.c.case_id==cases.c.id).scalar_subquery()
+        query = select(cases, latest.label('last_event'),count.label('document_count'),generated.label('draft_count'))
         if user['role'] == 'analyst':
             query = query.where(cases.c.owner == user['id'])
         with engine.connect() as conn:
@@ -236,8 +247,10 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
                 card = dict(row)
                 event = json.loads(card.pop('last_event') or '{}')
                 card['updated_at'] = event.get('at', card['created_at'])
+                card = present(card)
+                card['pending_documents'] = card['document_count'] if 'matching' in card['assessment']['missing'] else 0
                 rows.append(card)
-            return [present(row) for row in sorted(rows, key=lambda c: c['updated_at'], reverse=True)[:200]]
+            return sorted(rows, key=lambda c: c['updated_at'], reverse=True)
 
     @app.post('/api/cases', status_code=201)
     def new_case(body: NewCase, user=Depends(authenticated)):
@@ -248,32 +261,58 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
         with engine.begin() as conn:
             conn.execute(insert(cases).values(**row))
             append_event(conn, row, user, 'case_created', {'title': row['title']})
-        return present(row)
+            return details(conn,row)
 
     @app.get('/api/cases/{case_id}')
     def read_case(case_id: str, user=Depends(authenticated)):
         with engine.connect() as conn:
-            return present(get_case(conn, case_id, user))
+            return details(conn,get_case(conn, case_id, user))
+
+    @app.put('/api/cases/{case_id}/profile')
+    def save_profile(case_id:str, body:progress.ProfileUpdate, user=Depends(authenticated)):
+        with engine.begin() as conn:
+            row = get_case(conn,case_id,user)
+            claim_revision(conn,row,body.revision)
+            linked = {e.document_id for e in body.timeline if e.document_id}
+            if linked and not linked.issubset(set(conn.scalars(select(documents.c.id).where(documents.c.case_id==case_id)))):
+                raise HTTPException(422,'Событие ссылается на документ вне этой карточки.')
+            if any(e.date > datetime.now(timezone.utc).date() for e in body.timeline):
+                raise HTTPException(422,'Укажите дату состоявшегося события.')
+            profile = body.model_dump(mode='json',exclude={'revision'})
+            profile['id'] = case_id
+            sealed = cipher.encrypt(encoded(profile).encode()).decode()
+            table = progress.profiles
+            conn.execute(delete(table).where(table.c.case_id==case_id))
+            conn.execute(insert(table).values(case_id=case_id,payload=sealed))
+            answers = json.loads(row['answers'])
+            for answer in answers.values():
+                answer['phase'] = -1
+            changes = {'answers':encoded(answers),'decision':None,'revision':body.revision+1}
+            conn.execute(update(cases).where(cases.c.id==case_id).values(**changes))
+            row = {**dict(row),**changes}
+            append_event(conn,row,user,'profile_updated',{'events':len(body.timeline),'digest':digest(sealed)})
+            return details(conn,row)
 
     @app.put('/api/cases/{case_id}')
     def save_case(case_id: str, body: CaseUpdate, user=Depends(authenticated)):
         evaluate(body)
         with engine.begin() as conn:
             row = get_case(conn, case_id, user)
-            if abs(body.stage-row['stage']) > 1:
-                raise HTTPException(422, 'Перейдите к соседнему этапу и выполните сверку.')
             claim_revision(conn, row, body.revision)
-            answers = json.loads(row['answers'])
-            if body.stage != row['stage']:
-                for answer in answers.values():
-                    answer['phase'] = -1
+            card = present(row)
+            if body.stage > row['stage'] and details(conn,row)['hold']:
+                raise HTTPException(422,'Нужно новое разрешение специалиста после паузы или дополнительной проверки.')
+            if (body.stage > row['stage'] and not card['decision'] and document_alerts(conn,details(conn,row))):
+                raise HTTPException(422,'Перед переходом специалист должен разобрать замечания к документам и зафиксировать решение.')
+            answers = progress.validate_change(row,body,card['assessment'],card['decision'])
             for key, value in body.answers.items():
                 answers[key] = {'value': value, 'phase': body.stage, 'date': now(), 'source': 'manual', 'actor': user['username']}
             changes = {'stage': body.stage, 'answers': encoded(answers), 'decision': None, 'revision': body.revision+1}
             conn.execute(update(cases).where(cases.c.id == case_id).values(**changes))
             row = {**dict(row), **changes}
-            append_event(conn, row, user, 'checks_updated', {'stage': body.stage, 'answers': body.answers})
-        return present(row)
+            append_event(conn, row, user, 'stage_changed' if card['stage']!=body.stage else 'checks_updated',
+                         {'stage': body.stage, 'answers': body.answers, 'resolution':body.resolution.strip()})
+            return details(conn,row)
 
     @app.post('/api/cases/{case_id}/decision')
     def decide(case_id: str, body: Decision, user=Depends(authenticated)):
@@ -293,7 +332,7 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
             conn.execute(update(cases).where(cases.c.id == case_id).values(**changes))
             row = {**dict(row), **changes}
             append_event(conn, row, user, 'decision', decision)
-        return present(row)
+            return details(conn,row)
 
     @app.get('/api/cases/{case_id}/audit')
     def audit(case_id: str, user=Depends(authenticated)):
@@ -360,6 +399,9 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
                 payload = cipher.decrypt((vault / (doc['id']+'.enc')).read_bytes())
             except (OSError, InvalidToken):
                 raise HTTPException(503, 'Документ недоступен или нарушена его целостность.')
+            from .expert import unsafe_pdf
+            if unsafe_pdf(payload):
+                raise HTTPException(423,'Файл помещён в карантин.')
             if hashlib.sha256(payload).hexdigest() != doc['digest']:
                 raise HTTPException(503, 'Нарушена целостность документа.')
             claim_revision(conn, row, row['revision'])
@@ -369,32 +411,60 @@ def create_app(database_url, storage, encryption_key, secure=True, public_origin
     @app.get('/api/cases/{case_id}/report')
     def report(case_id: str, user=Depends(authenticated)):
         with engine.connect() as conn:
-            row = present(get_case(conn, case_id, user))
+            row = details(conn,get_case(conn, case_id, user))
             docs = [dict(item) for item in conn.execute(select(documents).where(documents.c.case_id == case_id)).mappings()]
+            docs = enrich_docs(conn,docs,vault,cipher)
+            archive = []
+            for item in conn.execute(select(drafts).where(drafts.c.case_id==case_id)
+                                     .order_by(drafts.c.created_at.desc()).limit(25)).mappings():
+                try:
+                    decoded = json.loads(cipher.decrypt(item['payload'].encode()))
+                    if decoded['case_id'] == case_id:
+                        archive.append(decoded)
+                except (ValueError, InvalidToken, KeyError):
+                    raise HTTPException(503,'Проверьте целостность архива заключений.')
             audit_rows = conn.execute(select(events).where(events.c.case_id == case_id).order_by(events.c.sequence)).mappings().all()
         previous, valid = '0'*64, True
         for index, event in enumerate(audit_rows, 1):
             valid = valid and event['sequence'] == index and event['previous'] == previous and event['digest'] == digest(previous+event['payload'])
             previous = event['digest']
         expert=conclude(row, docs, vault, cipher)
-        return {**row, 'generated_at': now(), 'expert': expert, 'sources': SOURCES,
+        return {**row, 'draft_history':archive, 'generated_at': now(), 'expert': expert, 'sources': SOURCES,
                 'generation_available':generation.available(), 'draft':generation.draft(row,expert,vault,cipher), 'documents': docs,
                 'audit': {'valid': valid, 'events': len(audit_rows), 'head': previous},
                 'notice': 'Рабочая модель. Отметки внесены вручную; подлинность документов и сведения реестров автоматически не подтверждены.'}
 
+    from .exports import install_exports
+    install_exports(app,authenticated,report,GROUPS)
+
     @app.post('/api/cases/{case_id}/draft')
     def generate_draft(case_id:str, revision:int, user=Depends(authenticated)):
         with engine.connect() as conn:
-            row=present(get_case(conn,case_id,user))
+            row=details(conn,get_case(conn,case_id,user))
             docs=conn.execute(select(documents).where(documents.c.case_id==case_id)).mappings().all()
+            docs = enrich_docs(conn,docs,vault,cipher)
         if revision!=row['revision']:
             raise HTTPException(409,'Обновите карточку.')
         info=conclude(row,docs,vault,cipher)
         result=generation.draft(row,info,vault,cipher,user['id'])
-        with engine.connect() as conn:
+        with engine.begin() as conn:
             if get_case(conn,case_id,user)['revision']!=revision:
                 raise HTTPException(409,'Карточка изменилась. Обновите её перед генерацией.')
+            key = digest(encoded(result))
+            saved = now()
+            entry = {**result, 'case_id':case_id, 'created_at':saved,
+                     'rules_version':RULE_VERSION, 'outcome':row['assessment']['outcome']}
+            if not conn.scalar(select(drafts.c.digest).where(drafts.c.case_id==case_id,drafts.c.digest==key)):
+                try:
+                    with conn.begin_nested():
+                        conn.execute(insert(drafts).values(case_id=case_id,digest=key,created_at=saved,
+                            payload=cipher.encrypt(encoded(entry).encode()).decode()))
+                except IntegrityError:
+                    if not conn.scalar(select(drafts.c.digest).where(drafts.c.case_id==case_id,drafts.c.digest==key)):
+                        raise
         return result
+
+    install_corrections(app,engine,vault,cipher,authenticated,get_case,claim_revision,append_event)
 
     @app.get('/cabinet')
     def cabinet_page():

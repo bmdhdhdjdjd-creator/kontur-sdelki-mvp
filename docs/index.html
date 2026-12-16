@@ -18,26 +18,54 @@
 <link rel="stylesheet" href="./style.css?v=6">
 <script type="module" src="./app.js?v=5"></script>
 <link rel="stylesheet" href="./refresh.css?v=3">
-<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css?v=4"><link rel="stylesheet" href="./access.css"><script src="./access.js"></script><script defer src="./pwa.js"></script><link rel="stylesheet" href="./landing.css?v=2"></head>
-<body id="top">
+<link rel="stylesheet" href="./lower.css?v=3"><link rel="stylesheet" href="./controls.css?v=4"><link rel="stylesheet" href="./access.css"><script src="./access.js"></script><script defer src="./pwa.js"></script><link rel="stylesheet" href="./landing.css?v=2"><link rel="stylesheet" href="./demo-stage.css"><link rel="stylesheet" href="./theme.css"><script defer src="./guide.js"></script></head>
+<body id="top"><a class="skip-demo" href="#assessment">Перейти к учебной карточке</a>
 <div class="hero">
   <header class="wrap top-in">
     <a class="wordmark" href="./"><img src="./icon.svg" alt="" width="36" height="36">Контур сделки</a>
     <a href="./cabinet" class="cabinet-link" aria-label="Вход и регистрация">Войти</a>
-    <a class="outline-action" href="#assessment">К карточке</a>
+    <a class="outline-action" href="#guide">Как это работает</a>
     <button type="button" class="vision" aria-pressed="false" title="Версия для слабовидящих" aria-label="Версия для слабовидящих">Аа</button>
     <details class="jump"><summary aria-label="Меню"><svg width="26" height="24" viewBox="0 0 26 24" aria-hidden="true"><path d="M2 4h22M2 12h22M2 20h22" stroke="currentColor" stroke-width="2.3" stroke-linecap="round"/></svg></summary>
-      <nav aria-label="Разделы страницы"><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал сделок</a><a href="./news.html">Новости</a><a href="#faq">Частые вопросы</a><a href="#fraud">Сообщить о мошенничестве</a><a class="tg-help" href="https://t.me/KonturSdelkiHelpBot?start=site" rel="noopener noreferrer" target="_blank">Поддержка в Telegram <span aria-hidden="true">↗</span></a></nav>
+      <nav aria-label="Разделы страницы"><a href="#guide">Как это работает</a><a href="#assessment">Проверки</a><a href="#result">Заключение</a><a href="#journal">Журнал сделок</a><a href="./news.html">Новости</a><a href="#faq">Частые вопросы</a><a href="#fraud">Сообщить о мошенничестве</a><a class="tg-help" href="https://t.me/KonturSdelkiHelpBot?start=site" rel="noopener noreferrer" target="_blank">Поддержка в Telegram <span aria-hidden="true">↗</span></a></nav>
     </details>
   </header>
   <div class="wrap intro">
-    <div><h1>Проверка сделки<br>с квартирой</h1>
-    <p class="intro-copy">Сверьте документы и условия расчёта перед покупкой квартиры на вторичном рынке Москвы.</p>
-    <a href="./cabinet" class="start-action">Проверить документы <span aria-hidden="true">→</span></a></div>
+    <div>
+      <p class="scope">Москва · Вторичный рынок</p>
+      <h1>Проверка сделки<br>с квартирой</h1>
+      <p class="intro-copy">Сопоставьте документы на квартиру, проверьте полномочия продавца и узнайте, когда стоит приостановить расчёты.</p>
+      <div class="hero-actions"><a href="./cabinet" class="start-action">Начать проверку <span aria-hidden="true">→</span></a><a href="#assessment">Открыть демо</a></div>
+      <p class="limit">Учебная версия без доступа к реестрам.<br>Используйте только вымышленные данные.</p>
+    </div>
+    <figure class="blueprint">
+      <img src="./plan.svg" width="500" height="380" alt="Условный план двухкомнатной квартиры">
+      <figcaption><small>Учебный пример</small><strong>Площадь не совпадает</strong>
+       <div><span>Выписка <b>45,5 м²</b></span><span>Договор <b>48,5 м²</b></span></div></figcaption>
+    </figure>
   </div>
 </div>
+<section class="guide" id="guide" aria-labelledby="guide-title">
+  <div class="wrap">
+    <h2 id="guide-title">Как проходит проверка</h2>
+    <div class="guide-layout">
+      <div role="group" aria-label="Возможности системы">
+        <button type="button" aria-pressed="true" aria-controls="guide-docs"><span>01</span>Сверка документов</button>
+        <button type="button" aria-pressed="false" aria-controls="guide-risk"><span>02</span>Поиск рисков</button>
+        <button type="button" aria-pressed="false" aria-controls="guide-output"><span>03</span>Заключение</button>
+      </div>
+      <section id="guide-docs"><h3>Сравните выписку и договор</h3><p>В кабинете создайте сделку и загрузите учебные PDF или снимки документов. Система распознает текст и выделит расхождения. Проверьте значения по оригиналам.</p>
+      <p><b>Источники</b> · Загруженные файлы и ручные отметки. Сервис не запрашивает сведения ЕГРН и не подтверждает подлинность документов.</p></section>
+      <section id="guide-risk" hidden><h3>Разберите сигналы по этапам</h3><p>До подписания сравните кадастровые номера и проверьте доверенность. Перед регистрацией сверьте последнюю версию договора. Перед оплатой проверьте, кому поступят деньги.</p>
+      <p><b>Пример риска</b> · В последний момент изменился получатель. Приостановите перевод и уточните причину изменения.</p></section>
+      <section id="guide-output" hidden><h3>Уточните, чего не хватает</h3><p>В предварительном заключении собраны сигналы и незавершённые проверки. В кабинете можно запросить пояснение локальной модели и скачать отчёт.</p>
+      <p><b>Решение специалиста</b> · Сверьте выводы с оригиналами и запишите обоснование. Сигнал сам по себе не доказывает мошенничество.</p></section>
+    </div>
+  </div>
+</section>
 <main class="wrap">
-  <div class="stage-bar" id="assessment" role="group" aria-label="Этап сделки">
+  <div class="demo-head"><div><h2>Демонстрация проверки</h2><p>Выберите учебный сценарий или заполните карточку вручную. Данные остаются в этом браузере.</p></div><a href="./cabinet">Перейти в кабинет →</a></div>
+  <div class="stage-bar" tabindex="-1" id="assessment" role="group" aria-label="Этап сделки">
     <button type="button" data-stage="0" aria-pressed="true">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M8 23 24 10l16 13M12 20v18h24V20M20 38V26h8v12"/></svg>
       <strong>До подписания</strong><span>Объект, документы и продавец</span>
@@ -73,7 +101,7 @@
         <p class="eyebrow">ПРЕДВАРИТЕЛЬНОЕ ЗАКЛЮЧЕНИЕ</p>
         <div class="status" id="status" role="status"><span class="status-icon" aria-hidden="true"></span><div><h2 id="result-title">Загрузка…</h2><p id="result-help"></p></div></div>
         <div class="progress-label"><span>Полнота проверки</span><strong id="progress-label"></strong></div><progress id="progress" value="0" max="24" aria-label="Полнота проверки"></progress>
-        <ul class="findings" id="findings"></ul><section class="advisor"><b>ИИ-помощник</b><div id="advisor"></div></section>
+        <ul class="findings" id="findings"></ul><section class="advisor"><b>Подсказки по правилам</b><div id="advisor"></div></section>
         <button class="primary" type="button" id="export">Скачать заключение</button>
       </section>
       <section class="panel review">
@@ -96,12 +124,12 @@
     <div>
       <h2 id="fraud-title">Сообщить о мошенничестве</h2>
       <p>Подготовьте черновик обращения. Укажите, когда и как с вами связались и что предложили сделать.</p>
-      <p>Форма не отправляет данные. Чтобы подать обращение, перейдите в раздел «Приём обращений» на сайте МВД.</p>
+      <p>Используйте вымышленные данные. Форма сохраняет файл на вашем устройстве. Чтобы подать обращение, перейдите в раздел «Приём обращений» на сайте МВД.</p>
       <a href="https://мвд.рф/" target="_blank" rel="noreferrer">Перейти на сайт МВД России ↗</a>
     </div>
     <form id="draft" autocomplete="off">
-      <input id="author" aria-label="Ваше имя" placeholder="Ваше имя" maxlength="100">
-      <input id="reply" aria-label="Телефон или e-mail" placeholder="Телефон или e-mail" maxlength="254">
+      <input id="author" aria-label="Вымышленное имя" placeholder="Вымышленное имя" maxlength="100">
+      <input id="reply" aria-label="Учебный контакт" placeholder="Учебный контакт" maxlength="254">
       <textarea id="story" aria-label="Описание ситуации" placeholder="Описание ситуации" required maxlength="5000" spellcheck="false"></textarea>
       <button type="submit">Скачать черновик</button>
       <span role="status"></span>

@@ -33,21 +33,28 @@ async function create(page,title){
 test('full workflow persists, requires recheck and exports a report',async({page})=>{
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
   await page.goto('/');await page.locator('.cabinet-link').click();await login(page);await create(page,'Учебная сделка E2E');
+  await page.click('[data-key=all]');
   const selects=page.locator('#workspace-rules select');
   for(const select of await selects.all())await select.selectOption('ok');
   await page.getByRole('button',{name:'Сохранить отметки',exact:true}).click();
   await expect(page.locator('#outcome')).toHaveText('Можно продолжить');
+  await page.click('[data-key=report]');
   await page.locator('#reason').fill('Сведения сопоставлены специалистом на учебном примере');
   await page.getByRole('button',{name:'Зафиксировать решение',exact:true}).click();
   await expect(page.locator('#saved-decision')).toContainText('Сведения сопоставлены');
   await page.reload();await page.locator('#case-list').selectOption({label:'Учебная сделка E2E'});
   await expect(page.locator('#saved-decision')).toContainText('Сведения сопоставлены');
   await page.locator('[data-phase="1"]').click();
+  await expect(page.locator('#outcome')).toHaveText('Можно продолжить');
+  await page.locator('#stage-info button').first().click();
+  await page.locator('.confirm-change button').last().click();
   await expect(page.locator('#outcome')).toHaveText('Недостаточно данных');
   await page.locator('[data-phase="0"]').click();
   await expect(page.locator('#outcome')).toHaveText('Недостаточно данных');
+  await page.click('[data-key=report]');
   const download=page.waitForEvent('download');await page.locator('#report').click();
   expect((await download).suggestedFilename()).toBe('kontur-report.json');
+  await page.click('[data-key=files]');
   await page.locator('#document').setInputFiles({name:'example.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nSynthetic\n%%EOF')});
   await page.getByRole('button',{name:'Загрузить документ',exact:true}).click();
   await expect(page.locator('#documents')).toContainText('example.pdf');
@@ -63,6 +70,7 @@ test('expired session clears previous account card before another login',async({
 });
 test('editing is locked while save is pending',async({page})=>{
   await page.goto('/');await page.locator('.cabinet-link').click();await login(page);await create(page,'Проверка сохранения');
+  await page.click('[data-key=owner]');
   await page.locator('#check-authority').selectOption('risk');
   let release;const hold=new Promise(resolve=>release=resolve);
   await page.route('**/api/cases/*',async route=>{if(route.request().method()==='PUT')await hold;await route.continue();});
@@ -144,8 +152,10 @@ test('synthetic scans produce a source-linked report on mobile',async({page})=>{
   await page.goto('/cabinet');
   await login(page);
   await create(page,'Учебная сверка документов');
+  await page.click('[data-key=files]');
   for(const file of ['extract.png','deal.pdf']){
-    await page.locator('#document').setInputFiles('tests/samples/'+file);
+    await page.click('[data-key=files]');
+  await page.locator('#document').setInputFiles('tests/samples/'+file);
     await page.locator('#upload-form button').click();
     await expect(page.locator('#documents')).toContainText(file,{timeout:35000});
   }
@@ -153,6 +163,7 @@ test('synthetic scans produce a source-linked report on mobile',async({page})=>{
   await expect(page.locator('#expert')).toContainText('Площадь, м² · значения расходятся');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
   const download=page.waitForEvent('download');
+  await page.click('[data-key=report]');
   await page.locator('#report-text').click();
   const fs=await import('node:fs/promises');
   const text=await fs.readFile(await (await download).path(),'utf8');

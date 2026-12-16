@@ -1,5 +1,6 @@
 """Local API for evaluating and recording synthetic screening results."""
 
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -13,6 +14,15 @@ from pydantic import BaseModel, ConfigDict, Field
 
 CATALOG = Path(__file__).resolve().parents[1] / "docs" / "rules.json"
 GROUPS = json.loads(CATALOG.read_text(encoding="utf-8"))
+# Changing expiry or signal semantics requires a new policy version.
+MAX_AGE_HOURS = 24
+RULE_VERSION = hashlib.sha256(
+    CATALOG.read_bytes() + f'|manual-v2|max_age={MAX_AGE_HOURS}'.encode()
+).hexdigest()
+for group in GROUPS:
+    for rule in group['rules']:
+        rule.update(category=group['id'], version=RULE_VERSION, max_age_hours=MAX_AGE_HOURS,
+                    condition='Ручная отметка «Есть сигнал» сохраняется до обоснованного закрытия.')
 RULES = {rule["id"]: rule for group in GROUPS for rule in group["rules"]}
 
 app = FastAPI(title="Контур сделки — учебный API", version="0.1.0")

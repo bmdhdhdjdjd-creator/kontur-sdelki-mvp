@@ -1,7 +1,7 @@
 import {openDraft} from './draft-store.js';
 import {listings,showAdvice} from './advisor.js';
 import {decorate,entry,confirmChange} from './controls.js?v=4';
-import {assess, labels, outcomes, decisionError} from './engine.js';
+import {fresh, assess, labels, outcomes, decisionError} from './engine.js';
 
 const $ = selector => document.querySelector(selector);
 const response = await fetch(new URL('./rules.json', import.meta.url)).catch(() => null);
@@ -34,6 +34,7 @@ for(const [id,listing] of Object.entries(listings))samples.append(new Option(lis
 $('#scenario').append(samples);
 let activeGroup = groups[0].id;
 let state = initial();
+let preview;
 let draft;
 function unavailable(){
   $('.demo-note').textContent='Не удалось открыть или сохранить данные в этом браузере. Новые отметки доступны только до перезагрузки.';
@@ -59,19 +60,88 @@ function log(text, stage = state.stage) {
   state.journal = state.journal.slice(0, 100);
   persist();
 }
-function selectValue(rule, value) {
+function resolveSignal(rule, value) {
+  const dialog=document.createElement('dialog');
+  dialog.className='risk-reason';
+  dialog.setAttribute('aria-label','Снятие сигнала');
+  const label=document.createElement('label');
+  label.textContent='Как проверен сигнал «'+rule.label+'»?';
+  const reason=document.createElement('textarea');
+  reason.placeholder='Укажите основание, не менее 10 символов';
+  reason.maxLength=1000;
+  label.append(reason);
+  const ok=document.createElement('button');
+  ok.className='primary';
+  ok.textContent='Снять сигнал';
+  ok.disabled=true;
+  reason.oninput=()=>{ok.disabled=reason.value.trim().length<10;};
+  ok.onclick=()=>{
+    dialog.close();
+    selectValue(rule,value,reason.value.trim());
+    renderRules();
+  };
+  const cancel=document.createElement('button');
+  cancel.textContent='Отмена';
+  cancel.onclick=()=>dialog.close();
+  dialog.append(label,ok,cancel);
+  dialog.onclose=()=>dialog.remove();
+  document.body.append(dialog);
+  dialog.showModal();
+}
+function selectValue(rule, value, reason='') {
+  if (state.answers[rule.id]?.value==='risk' && value!=='risk' && !reason) {
+    if (value==='unknown') $('#stage-help').textContent='Сначала сверьте сигнал и укажите результат.';
+    else resolveSignal(rule,value);
+    renderRules();
+    return;
+  }
   if (value === 'unknown') delete state.answers[rule.id];
   else state.answers[rule.id] = {value, date: now(), phase: state.stage};
   const affected = Object.keys(state.decisions).filter(stage => Number(stage) >= rule.stage);
   for (const stage of affected) delete state.decisions[stage];
-  log(rule.label + ' — ' + labels[value] + (affected.length ? '. Решение требует обновления.' : ''));
+  log(rule.label + ' — ' + labels[value] + (reason ? '. Основание снятия сигнала — '+reason : '') + (affected.length ? '. Решение требует обновления.' : ''));
   renderSummary();
 }
 function renderStage() {
+  const view=preview??state.stage;
+  const result=assess(rules,state.answers,state.stage);
   for (const button of document.querySelectorAll('[data-stage]')) {
-    button.setAttribute('aria-pressed', Number(button.dataset.stage) === state.stage);
+    const stage=Number(button.dataset.stage);
+    button.setAttribute('aria-pressed', stage===view);
+    button.setAttribute('aria-current',stage===state.stage?'step':'false');
+    const summary=stage===state.stage ? result : state.past?.[stage];
+    const total=rules.filter(r=>r.stage<=stage).length;
+    const status=stage===state.stage && state.hold && result.type==='continue' ? 'Нужно решение' : summary ? ({pause:'Стоп-сигнал',review:'Нужна сверка',continue:'Завершён',incomplete:summary.checked?'В работе':'К проверке'})[summary.type] : 'Не начат';
+    button.querySelector('span').textContent=status+' · '+(summary?.checked??0)+' из '+total;
   }
-  $('#stage-help').textContent = phases[state.stage][1];
+  const help=$('#stage-help');
+  help.textContent=phases[view][1];
+  if (view!==state.stage) {
+    help.textContent='Просмотр без изменений. Текущий этап — «'+phases[state.stage][0]+'». ';
+    const decision=state.decisions[state.stage];
+    if (Math.abs(view-state.stage)!==1) help.append('Переход возможен только на соседний этап.');
+    else if (view>state.stage && (result.type!=='continue'||state.hold||(decision && decision.value!=='continue')))
+      help.append(state.hold?'Нужно новое решение специалиста.':'Сначала завершите проверки и устраните сигналы.');
+    else if(result.signals.some(r=>r.stage>view)) help.append('Сначала разберите сигналы текущего этапа.');
+    else {
+      const move=document.createElement('button');
+      move.className='primary';
+      move.textContent='Перейти и повторить сверку';
+      move.onclick=()=>{
+        const current=assess(rules,state.answers,state.stage);
+        if(view>state.stage && current.type!=='continue'){render();return;}
+        state.past??={};
+        state.past[state.stage]={checked:current.checked,type:current.type};
+        for(const a of Object.values(state.answers))a.phase=-1;
+        state.decisions={};
+        state.stage=view;
+        preview=undefined;
+        log('Переход на этап «'+phases[view][0]+'»');
+        render();
+      };
+      help.append(move);
+    }
+  }
   $('#total-count').textContent = rules.length + ' правила';
 }
 function renderGroups() {
@@ -94,7 +164,7 @@ function renderRules() {
   const container = $('#rules');
   container.replaceChildren();
   const group = groups.find(item => item.id === activeGroup);
-  for (const rule of group.rules.filter(rule => rule.stage <= state.stage)) {
+  for (const rule of group.rules.filter(rule => rule.stage <= (preview??state.stage))) {
     const fragment = $('#rule-template').content.cloneNode(true);
     fragment.querySelector('h3').textContent = rule.label;
     fragment.querySelector('.source').textContent = rule.source;
@@ -109,17 +179,26 @@ function renderRules() {
     }
     const refresh = () => {
       const answer = state.answers[rule.id];
-      select.value = answer?.phase !== state.stage || (answer?.value === 'na' && !rule.allow_na) ? 'unknown' : answer?.value ?? 'unknown';
+      select.value = !fresh(answer,state.stage) || (answer?.value === 'na' && !rule.allow_na) ? 'unknown' : answer?.value ?? 'unknown';
       select.dataset.value = select.value;
-      date.textContent = answer ? (answer.phase !== state.stage ? 'Требуется повторная сверка. Предыдущая отметка: ' + labels[answer.value] + ' · ' : 'Отметка от ') + format(answer.date) : '';
+      date.textContent = answer ? (!fresh(answer,state.stage) ? 'Требуется повторная сверка. Предыдущая отметка: ' + labels[answer.value] + ' · ' : 'Отметка от ') + format(answer.date) : '';
     };
     refresh();
     select.onchange = () => { selectValue(rule, select.value); refresh(); };
     container.append(fragment);
-    decorate(select,rule.label);
+    if(preview!=null && preview!==state.stage){
+      select.disabled=true;
+      select.hidden=true;
+      date.textContent='Только просмотр · '+rule.action;
+    }else decorate(select,rule.label);
   }
 }
+function validDecision(card, result){
+  const decision=card.decisions[card.stage];
+  return decision?.value==='continue' && result.type!=='continue'?null:decision;
+}
 function renderSummary() {
+  renderStage();
   const result = assess(rules, state.answers, state.stage);
   showAdvice(result,rules);
   $('#status').dataset.type = result.type;
@@ -132,12 +211,16 @@ function renderSummary() {
   list.replaceChildren();
   for (const rule of result.signals) addItem(list, rule.action);
   if (result.missing.length) addItem(list, 'Осталось проверить: ' + result.missing.length);
-  const decision = state.decisions[state.stage];
+  const decision = validDecision(state, result);
   $('#decision').value = decision?.value ?? '';
   $('#decision-reason').value = decision?.reason ?? '';
   $('#decision').querySelector('[value="continue"]').disabled = result.type !== 'continue';
   $('#decision-state').textContent = decision ? decisions[decision.value] + ' · ' + format(decision.date) : '';
-  $('#save').disabled = !$('#decision').value;
+  const readOnly=preview!=null && preview!==state.stage;
+  $('#decision').disabled=readOnly;
+  $('#decision-reason').disabled=readOnly;
+  $('#save').disabled = readOnly || !$('#decision').value;
+  if(readOnly)$('#decision-state').textContent='Вернитесь к текущему этапу для решения.';
   $('#deal-title').textContent='Демонстрация · '+code(state);
   const journal=$('#journal-list');
   journal.replaceChildren();
@@ -147,7 +230,7 @@ function renderSummary() {
   if(!cards.length)journal.textContent='Здесь появятся карточки после первой отметки.';
   for(const card of cards){
     const outcome=assess(rules,card.answers,card.stage);
-    const decision=card.decisions[card.stage];
+    const decision=validDecision(card,outcome);
     journal.append(entry(code(card)+' · '+(card.title||'Своя проверка'),
       decision?decisions[decision.value]:outcomes[outcome.type][0]));
   }
@@ -171,12 +254,12 @@ function render() {
     link.textContent=listing.source+' ↗';
     note.replaceChildren(heading,facts,link,' · Учебный разбор. Доступность и цена могут измениться.');
   }
-  renderStage();
   renderGroups();
   renderRules();
   renderSummary();
 }
 function loadScenario(id) {
+  preview=undefined;
   const {archive, ...previous}=state;
   const reviewed=previous.journal.length>0;
   state={...initial(),number:previous.number+Number(reviewed),
@@ -206,14 +289,7 @@ function loadScenario(id) {
 }
 for (const button of document.querySelectorAll('[data-stage]')) {
   button.onclick = () => {
-    const nextStage = Number(button.dataset.stage);
-    if (nextStage !== state.stage) {
-      for (const answer of Object.values(state.answers)) answer.phase = -1;
-      state.decisions = {};
-    }
-    if (state.stage===nextStage) return;
-    state.stage = nextStage;
-    log('Переход на этап «'+phases[nextStage][0]+'»');
+    preview=Number(button.dataset.stage);
     render();
   };
 }
@@ -233,13 +309,14 @@ $('#save').onclick = () => {
   const reason = $('#decision-reason').value.trim();
   const error = decisionError(value, type, reason);
   if (error) { $('#decision-state').textContent = error; return; }
+  state.hold=value!=='continue';
   state.decisions[state.stage] = {value, reason, outcome: type, date: now()};
   log('Решение специалиста — ' + decisions[value] + '. Обоснование: ' + reason + '. Заключение на момент решения: ' + outcomes[type][0]);
   renderSummary();
 };
 $('#export').onclick = () => {
   const result = assess(rules, state.answers, state.stage);
-  const decision = state.decisions[state.stage];
+  const decision = validDecision(state, result);
   const lines = [
     'КОНТУР СДЕЛКИ · УЧЕБНОЕ ЗАКЛЮЧЕНИЕ '+code(state),
     'Этап: ' + phases[state.stage][0],
